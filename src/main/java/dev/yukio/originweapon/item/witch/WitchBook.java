@@ -72,6 +72,7 @@ public final class WitchBook extends AbilityItem {
         final int endTick;
         final Vector velocity = new Vector();
         boolean antiKick;
+        String strippedCosmetics = "";
         BukkitTask task;
 
         Transform(Player player, Bat bat, boolean prevGravity, boolean prevInvisible, int endTick) {
@@ -108,6 +109,7 @@ public final class WitchBook extends AbilityItem {
     }
 
     private final NamespacedKey stateKey;
+    private final NamespacedKey cosmeticsKey;
     private final NamespacedKey batKey;
     private final Map<UUID, Transform> transforms = new HashMap<>();
     private final Map<UUID, Integer> fallProtectedUntil = new HashMap<>();
@@ -151,6 +153,7 @@ public final class WitchBook extends AbilityItem {
     public WitchBook(OriginWeapon plugin) {
         super(plugin, ID);
         this.stateKey = new NamespacedKey(plugin, "witch_bat_state");
+        this.cosmeticsKey = new NamespacedKey(plugin, "witch_bat_cosmetics");
         this.batKey = new NamespacedKey(plugin, "witch_bat");
     }
 
@@ -241,12 +244,18 @@ public final class WitchBook extends AbilityItem {
             player.setInvisible(true);
             player.sendEquipmentChange(player, EMPTY_EQUIPMENT);
         }
+        String strippedCosmetics = "";
         if (hideCosmetics) {
-            CosmeticsHook.hide(player);
+            strippedCosmetics = CosmeticsHook.strip(player);
+            if (!strippedCosmetics.isEmpty()) {
+                // на случай краша — вернуть косметику при следующем входе
+                player.getPersistentDataContainer().set(cosmeticsKey, PersistentDataType.STRING, strippedCosmetics);
+            }
         }
 
         Transform transform = new Transform(player, bat, prevGravity, prevInvisible,
                 Bukkit.getCurrentTick() + durationTicks);
+        transform.strippedCosmetics = strippedCosmetics;
         // без allow-flight в server.properties сервер кикает «за полёт»; левитация это отключает
         transform.antiKick = antiKickLevitation && !Bukkit.getAllowFlight();
         transforms.put(player.getUniqueId(), transform);
@@ -359,7 +368,8 @@ public final class WitchBook extends AbilityItem {
             player.updateInventory(); // вернуть игроку настоящие вещи на экране
         }
         if (hideCosmetics) {
-            CosmeticsHook.show(player);
+            CosmeticsHook.restore(player, t.strippedCosmetics);
+            player.getPersistentDataContainer().remove(cosmeticsKey);
         }
         player.setFallDistance(0);
         if (fallProtectionTicks > 0) {
@@ -467,12 +477,38 @@ public final class WitchBook extends AbilityItem {
             player.getPersistentDataContainer().remove(stateKey);
             plugin.getLogger().info(ID + ": " + player.getName() + " — восстановлен после незавершённого превращения.");
         }
+        // вернуть косметику, снятую перед крашем (HMC загружает игрока не сразу — ждём)
+        String cosmetics = player.getPersistentDataContainer().get(cosmeticsKey, PersistentDataType.STRING);
+        if (cosmetics != null && !transforms.containsKey(player.getUniqueId())) {
+            restoreCosmeticsLater(player, cosmetics, 10);
+        }
         // скрыть от вошедшего тех, кто сейчас в облике мыши
         if (hidePlayer) {
             for (Transform t : transforms.values()) {
                 player.hideEntity(plugin, t.player);
             }
         }
+    }
+
+    private void restoreCosmeticsLater(Player player, String cosmetics, int attemptsLeft) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline() || transforms.containsKey(player.getUniqueId())) {
+                return;
+            }
+            if (!CosmeticsHook.isAvailable()) {
+                player.getPersistentDataContainer().remove(cosmeticsKey);
+                return;
+            }
+            if (!CosmeticsHook.isUserLoaded(player)) {
+                if (attemptsLeft > 1) {
+                    restoreCosmeticsLater(player, cosmetics, attemptsLeft - 1);
+                }
+                return;
+            }
+            CosmeticsHook.restore(player, cosmetics);
+            player.getPersistentDataContainer().remove(cosmeticsKey);
+            plugin.getLogger().info(ID + ": " + player.getName() + " — косметика возвращена после незавершённого превращения.");
+        }, 20L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

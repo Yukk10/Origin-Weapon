@@ -39,7 +39,8 @@ Paper 26.3, Java 25, Gradle 9 (Kotlin DSL). Пакет: `dev.yukio.originweapon`
 - `util/Targets` — выбор целей и проверка PvP/регионов пробным `EntityDamageByEntityEvent`
   (работает с WorldGuard и любой защитой без зависимости); урон — `Targets.damage`
 - `hook/ItemsAdderHook` — ItemsAdder через рефлексию (softdepend, без compile-зависимости)
-- `hook/CosmeticsHook` — скрыть/показать косметику HMCCosmetics (рефлексия, softdepend)
+- `hook/CosmeticsHook` — косметика HMCCosmetics (рефлексия, softdepend): `strip()` снимает косметику
+  из слотов брони/рук (HMC подменяет эти слоты в пакетах экипировки самому игроку), `restore()` надевает обратно
 - `effect/ParticleEffect` (частицы, в т.ч. BLOCK/DUST, кольца и линии), `effect/SoundEffect`,
   `effect/PotionSpec` (эффекты зелий), `effect/FreezeController` (заморозка экрана) — из конфига
 - `config/ConfigUpdater` — дописывает недостающие ключи с комментариями, делает `config.yml.bak`;

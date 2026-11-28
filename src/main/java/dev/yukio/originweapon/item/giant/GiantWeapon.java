@@ -8,15 +8,28 @@ import dev.yukio.originweapon.item.AbilityItem;
 import dev.yukio.originweapon.util.Targets;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -53,10 +66,24 @@ public final class GiantWeapon extends AbilityItem {
     private List<ParticleEffect> hitParticles = List.of();
     private List<SoundEffect> sounds = List.of();
 
-    private final List<BukkitTask> waves = new ArrayList<>();
+    private final List<Wave> waves = new ArrayList<>();
+    private final NamespacedKey displayKey;
+
+    private boolean blocksEnabled;
+    private float liftHeight;
+    private double liftFalloff;
+    private double liftRandom;
+    private double liftTilt;
+    private int liftUpTicks;
+    private int liftDownTicks;
+    private int liftMaxBlocks;
+    private double liftSkipCenter;
+    private int liftSearch;
+    private float liftViewRange;
 
     public GiantWeapon(OriginWeapon plugin) {
         super(plugin, ID);
+        this.displayKey = new NamespacedKey(plugin, "quake_block");
     }
 
     @Override
@@ -79,6 +106,17 @@ public final class GiantWeapon extends AbilityItem {
 
         waveEnabled = section.getBoolean("wave.enabled", true);
         waveSpeed = Math.max(0.1, section.getDouble("wave.speed", 0.75));
+        blocksEnabled = section.getBoolean("wave.blocks.enabled", true);
+        liftHeight = (float) Math.max(0, section.getDouble("wave.blocks.lift", 0.6));
+        liftFalloff = Math.clamp(section.getDouble("wave.blocks.lift-falloff", 0.5), 0.0, 1.0);
+        liftRandom = Math.max(0, section.getDouble("wave.blocks.random-lift", 0.15));
+        liftTilt = Math.max(0, section.getDouble("wave.blocks.tilt-degrees", 10));
+        liftUpTicks = Math.max(1, section.getInt("wave.blocks.up-ticks", 3));
+        liftDownTicks = Math.max(1, section.getInt("wave.blocks.down-ticks", 5));
+        liftMaxBlocks = Math.max(0, section.getInt("wave.blocks.max-blocks", 300));
+        liftSkipCenter = Math.max(0, section.getDouble("wave.blocks.skip-center-radius", 1.0));
+        liftSearch = Math.max(0, section.getInt("wave.blocks.search-height", 2));
+        liftViewRange = (float) Math.max(0.1, section.getDouble("wave.blocks.view-range", 1.0));
         ConfigurationSection wave = section.getConfigurationSection("wave");
         waveParticles = wave == null ? List.of() : ParticleEffect.parseList(wave, "particles", log);
         ConfigurationSection fx = section.getConfigurationSection("effects");
@@ -97,7 +135,7 @@ public final class GiantWeapon extends AbilityItem {
         PotionSpec.applyAll(selfEffects, player);
         ParticleEffect.playAll(centerParticles, center);
         SoundEffect.playAll(sounds, center);
-        if (waveEnabled && !waveParticles.isEmpty()) {
+        if (waveEnabled) {
             startWave(center.clone().add(0, 0.1, 0));
         }
 
@@ -140,21 +178,181 @@ public final class GiantWeapon extends AbilityItem {
         return dir.normalize().multiply(knockbackHorizontal * scale).setY(knockbackVertical * scale);
     }
 
-    private void startWave(Location center) {
-        final double[] current = {0.5};
-        final BukkitTask[] holder = new BukkitTask[1];
-        holder[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (current[0] > radius || !center.isWorldLoaded()) {
-                holder[0].cancel();
-                waves.remove(holder[0]);
+    /** Ударная волна: кольцо частиц + «вспучивание» блоков земли по мере прохождения волны. */
+    private final class Wave {
+        final Location center;
+        final List<GroundBlock> pending;
+        final List<Lifted> lifted = new ArrayList<>();
+        double current = 0.5;
+        int nextPending;
+        BukkitTask task;
+
+        Wave(Location center, List<GroundBlock> pending) {
+            this.center = center;
+            this.pending = pending;
+        }
+
+        void tick() {
+            if (!center.isWorldLoaded()) {
+                finish();
                 return;
             }
-            for (ParticleEffect effect : waveParticles) {
-                effect.ring(center, current[0]);
+            if (current <= radius) {
+                for (ParticleEffect effect : waveParticles) {
+                    effect.ring(center, current);
+                }
+                // блоки, до которых дошла волна
+                while (nextPending < pending.size() && pending.get(nextPending).distance() <= current) {
+                    GroundBlock ground = pending.get(nextPending++);
+                    Lifted l = lift(ground);
+                    if (l != null) {
+                        lifted.add(l);
+                    }
+                }
+                current += waveSpeed;
             }
-            current[0] += waveSpeed;
-        }, 0L, 1L);
-        waves.add(holder[0]);
+            animate();
+            if (current > radius && lifted.isEmpty()) {
+                finish();
+            }
+        }
+
+        void animate() {
+            Iterator<Lifted> it = lifted.iterator();
+            while (it.hasNext()) {
+                Lifted l = it.next();
+                int age = l.age++;
+                if (!l.display.isValid()) {
+                    it.remove();
+                    continue;
+                }
+                if (age == 1) {
+                    // вверх (интерполяция запускается со следующего тика после появления на клиенте)
+                    l.display.setInterpolationDelay(0);
+                    l.display.setInterpolationDuration(liftUpTicks);
+                    l.display.setTransformation(l.raised);
+                } else if (age == 1 + liftUpTicks) {
+                    l.display.setInterpolationDelay(0);
+                    l.display.setInterpolationDuration(liftDownTicks);
+                    l.display.setTransformation(REST);
+                } else if (age >= 2 + liftUpTicks + liftDownTicks) {
+                    l.display.remove();
+                    it.remove();
+                }
+            }
+        }
+
+        void finish() {
+            if (task != null) {
+                task.cancel();
+            }
+            lifted.forEach(l -> l.display.remove());
+            lifted.clear();
+            waves.remove(this);
+        }
+    }
+
+    private record GroundBlock(Block block, double distance, double dx, double dz) {
+    }
+
+    private static final class Lifted {
+        final BlockDisplay display;
+        final Transformation raised;
+        int age;
+
+        Lifted(BlockDisplay display, Transformation raised) {
+            this.display = display;
+            this.raised = raised;
+        }
+    }
+
+    /** Положение «в покое» — чуть больше блока, чтобы копия не мерцала, совпадая с настоящим блоком. */
+    private static final Transformation REST = new Transformation(
+            new Vector3f(-0.002f, -0.002f, -0.002f), new Quaternionf(), new Vector3f(1.004f, 1.004f, 1.004f),
+            new Quaternionf());
+
+    private void startWave(Location center) {
+        List<GroundBlock> ground = blocksEnabled ? collectGround(center) : List.of();
+        Wave wave = new Wave(center, ground);
+        waves.add(wave);
+        wave.task = Bukkit.getScheduler().runTaskTimer(plugin, wave::tick, 0L, 1L);
+    }
+
+    /** Верхние блоки земли в радиусе волны, от ближних к дальним. */
+    private List<GroundBlock> collectGround(Location center) {
+        World world = center.getWorld();
+        List<GroundBlock> result = new ArrayList<>();
+        int r = (int) Math.ceil(radius);
+        int baseY = center.getBlockY();
+        for (int x = -r; x <= r; x++) {
+            for (int z = -r; z <= r; z++) {
+                double cx = center.getBlockX() + x + 0.5;
+                double cz = center.getBlockZ() + z + 0.5;
+                double dx = cx - center.getX();
+                double dz = cz - center.getZ();
+                double distance = Math.sqrt(dx * dx + dz * dz);
+                if (distance > radius || distance < liftSkipCenter) {
+                    continue;
+                }
+                Block surface = findSurface(world, center.getBlockX() + x, baseY, center.getBlockZ() + z);
+                if (surface != null) {
+                    result.add(new GroundBlock(surface, distance, dx, dz));
+                }
+            }
+        }
+        result.sort(Comparator.comparingDouble(GroundBlock::distance));
+        if (result.size() > liftMaxBlocks) {
+            return new ArrayList<>(result.subList(0, liftMaxBlocks));
+        }
+        return result;
+    }
+
+    /** Твёрдый блок с проходимым блоком сверху, около высоты ног (±liftSearch). */
+    private @Nullable Block findSurface(World world, int x, int baseY, int z) {
+        for (int dy = liftSearch; dy >= -liftSearch; dy--) {
+            Block block = world.getBlockAt(x, baseY - 1 + dy, z);
+            if (!block.getType().isSolid() || block.isPassable()) {
+                continue;
+            }
+            if (block.getRelative(BlockFace.UP).isPassable()) {
+                return block;
+            }
+        }
+        return null;
+    }
+
+    private @Nullable Lifted lift(GroundBlock ground) {
+        Block block = ground.block();
+        if (!block.getType().isSolid()) {
+            return null; // блок успели сломать
+        }
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        double falloff = 1.0 - liftFalloff * Math.min(1.0, ground.distance() / radius);
+        float height = (float) Math.max(0, liftHeight * falloff + random.nextDouble(-liftRandom, liftRandom));
+
+        // наклон «от центра»: блок приподнимается и чуть заваливается наружу
+        Quaternionf rotation = new Quaternionf();
+        if (liftTilt > 0 && ground.distance() > 1.0E-3) {
+            float angle = (float) Math.toRadians(liftTilt * falloff + random.nextDouble(-liftTilt, liftTilt) * 0.3);
+            // ось ⟂ радиусу: при положительном угле верх блока уходит наружу от центра
+            Vector3f axis = new Vector3f((float) ground.dz(), 0, (float) -ground.dx()).normalize();
+            rotation.rotateAxis(angle, axis);
+        }
+        // вращение вокруг центра блока: translation = поднятие + (c - R·c)
+        Vector3f c = new Vector3f(0.5f, 0.5f, 0.5f);
+        Vector3f rotatedC = rotation.transform(new Vector3f(c));
+        Vector3f translation = new Vector3f(c).sub(rotatedC).add(0, height, 0);
+        Transformation raised = new Transformation(translation, rotation, new Vector3f(1, 1, 1), new Quaternionf());
+
+        BlockData data = block.getBlockData();
+        BlockDisplay display = block.getWorld().spawn(block.getLocation(), BlockDisplay.class, d -> {
+            d.setBlock(data);
+            d.setPersistent(false);
+            d.setTransformation(REST);
+            d.setViewRange(liftViewRange);
+            d.getPersistentDataContainer().set(displayKey, PersistentDataType.BYTE, (byte) 1);
+        });
+        return new Lifted(display, raised);
     }
 
     private static double horizontalDistance(Location a, Location b) {
@@ -165,7 +363,8 @@ public final class GiantWeapon extends AbilityItem {
 
     @Override
     public void shutdown() {
-        waves.forEach(BukkitTask::cancel);
-        waves.clear();
+        for (Wave wave : List.copyOf(waves)) {
+            wave.finish();
+        }
     }
 }

@@ -4,11 +4,13 @@ import dev.yukio.originweapon.OriginWeapon;
 import dev.yukio.originweapon.effect.ParticleEffect;
 import dev.yukio.originweapon.effect.PotionSpec;
 import dev.yukio.originweapon.effect.SoundEffect;
+import dev.yukio.originweapon.hook.CosmeticsHook;
 import dev.yukio.originweapon.item.AbilityItem;
 import dev.yukio.originweapon.util.Targets;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
+import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
@@ -30,10 +32,14 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -61,21 +67,32 @@ public final class WitchBook extends AbilityItem {
     private final class Transform {
         final Player player;
         final Bat bat;
-        final boolean prevAllowFlight;
-        final boolean prevFlying;
-        final float prevFlySpeed;
+        final boolean prevGravity;
+        final boolean prevInvisible;
         final int endTick;
+        final Vector velocity = new Vector();
+        boolean antiKick;
         BukkitTask task;
 
-        Transform(Player player, Bat bat, boolean prevAllowFlight, boolean prevFlying, float prevFlySpeed, int endTick) {
+        Transform(Player player, Bat bat, boolean prevGravity, boolean prevInvisible, int endTick) {
             this.player = player;
             this.bat = bat;
-            this.prevAllowFlight = prevAllowFlight;
-            this.prevFlying = prevFlying;
-            this.prevFlySpeed = prevFlySpeed;
+            this.prevGravity = prevGravity;
+            this.prevInvisible = prevInvisible;
             this.endTick = endTick;
         }
     }
+
+    /** Пустая экипировка — её «видит» на себе превращённый игрок. */
+    private static final Map<EquipmentSlot, ItemStack> EMPTY_EQUIPMENT = Map.of(
+            EquipmentSlot.HAND, ItemStack.empty(),
+            EquipmentSlot.OFF_HAND, ItemStack.empty(),
+            EquipmentSlot.HEAD, ItemStack.empty(),
+            EquipmentSlot.CHEST, ItemStack.empty(),
+            EquipmentSlot.LEGS, ItemStack.empty(),
+            EquipmentSlot.FEET, ItemStack.empty());
+    /** Формат состояния в PDC игрока (для восстановления после краша). */
+    private static final String STATE_V2 = "v2";
 
     private final class ToxicCloud {
         final UUID owner;
@@ -98,9 +115,14 @@ public final class WitchBook extends AbilityItem {
 
     // --- настройки ---
     private int durationTicks;
-    private float flySpeed;
-    private boolean forceFlight;
+    private double flySpeed;
+    private double sprintMultiplier;
+    private double acceleration;
+    private boolean pitchFlight;
+    private boolean antiKickLevitation;
     private boolean hidePlayer;
+    private boolean hideFromSelf;
+    private boolean hideCosmetics;
     private boolean showBatToSelf;
     private boolean silentBat;
     private double batYOffset;
@@ -137,9 +159,14 @@ public final class WitchBook extends AbilityItem {
         var log = plugin.getLogger();
         ConfigurationSection t = section.getConfigurationSection("transform");
         durationTicks = Math.max(1, section.getInt("transform.duration-ticks", 300));
-        flySpeed = (float) Math.clamp(section.getDouble("transform.fly-speed", 0.08), 0.0, 1.0);
-        forceFlight = section.getBoolean("transform.force-flight", true);
+        flySpeed = Math.clamp(section.getDouble("transform.flight.speed", 0.45), 0.0, 3.0);
+        sprintMultiplier = Math.max(0, section.getDouble("transform.flight.sprint-multiplier", 1.6));
+        acceleration = Math.clamp(section.getDouble("transform.flight.acceleration", 0.35), 0.01, 1.0);
+        pitchFlight = section.getBoolean("transform.flight.follow-look-pitch", true);
+        antiKickLevitation = section.getBoolean("transform.flight.anti-kick-levitation", true);
         hidePlayer = section.getBoolean("transform.hide-player", true);
+        hideFromSelf = section.getBoolean("transform.hide-from-self", true);
+        hideCosmetics = section.getBoolean("transform.hide-cosmetics", true);
         showBatToSelf = section.getBoolean("transform.show-bat-to-self", false);
         silentBat = section.getBoolean("transform.silent-bat", false);
         batYOffset = section.getDouble("transform.bat-y-offset", 0.6);
@@ -180,12 +207,11 @@ public final class WitchBook extends AbilityItem {
         }
         Location origin = player.getLocation();
 
-        // сохранить полёт до превращения (в т.ч. на случай краша)
-        boolean prevAllow = player.getAllowFlight();
-        boolean prevFlying = player.isFlying();
-        float prevSpeed = player.getFlySpeed();
+        // сохранить состояние до превращения (в т.ч. на случай краша)
+        boolean prevGravity = player.hasGravity();
+        boolean prevInvisible = player.isInvisible();
         player.getPersistentDataContainer().set(stateKey, PersistentDataType.STRING,
-                prevAllow + ";" + prevFlying + ";" + prevSpeed);
+                STATE_V2 + ";" + prevGravity + ";" + prevInvisible);
 
         Bat bat = origin.getWorld().spawn(origin.clone().add(0, batYOffset, 0), Bat.class, b -> {
             b.setAwake(true);
@@ -197,9 +223,9 @@ public final class WitchBook extends AbilityItem {
             b.getPersistentDataContainer().set(batKey, PersistentDataType.STRING, player.getUniqueId().toString());
         });
 
-        player.setAllowFlight(true);
-        player.setFlying(true);
-        player.setFlySpeed(flySpeed);
+        // свой полёт: без гравитации, скорость задаёт плагин по клавишам игрока.
+        // allowFlight/flying не трогаем — так не конфликтуем с плагинами, управляющими полётом
+        player.setGravity(false);
         player.setFallDistance(0);
         if (!showBatToSelf) {
             player.hideEntity(plugin, bat);
@@ -211,9 +237,18 @@ public final class WitchBook extends AbilityItem {
                 }
             }
         }
+        if (hideFromSelf) {
+            player.setInvisible(true);
+            player.sendEquipmentChange(player, EMPTY_EQUIPMENT);
+        }
+        if (hideCosmetics) {
+            CosmeticsHook.hide(player);
+        }
 
-        Transform transform = new Transform(player, bat, prevAllow, prevFlying, prevSpeed,
+        Transform transform = new Transform(player, bat, prevGravity, prevInvisible,
                 Bukkit.getCurrentTick() + durationTicks);
+        // без allow-flight в server.properties сервер кикает «за полёт»; левитация это отключает
+        transform.antiKick = antiKickLevitation && !Bukkit.getAllowFlight();
         transforms.put(player.getUniqueId(), transform);
         transform.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(transform), 1L, 1L);
 
@@ -238,16 +273,18 @@ public final class WitchBook extends AbilityItem {
             return;
         }
         t.bat.teleport(loc.clone().add(0, batYOffset, 0));
-        if (forceFlight) {
-            if (!player.getAllowFlight()) {
-                player.setAllowFlight(true);
-            }
-            if (!player.isFlying()) {
-                player.setFlying(true);
-            }
-        }
+        fly(t, loc);
         player.setFallDistance(0);
         int left = t.endTick - now;
+        if (hideFromSelf) {
+            if (!player.isInvisible()) {
+                player.setInvisible(true); // ванилла сбрасывает флаг при смене эффектов
+            }
+            player.sendEquipmentChange(player, EMPTY_EQUIPMENT);
+        }
+        if (t.antiKick && left % 20 == 0) {
+            player.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 40, 0, true, false, false));
+        }
         if (left % trailInterval == 0) {
             ParticleEffect.playAll(trailParticles, t.bat.getLocation());
         }
@@ -255,6 +292,46 @@ public final class WitchBook extends AbilityItem {
             player.sendActionBar(MiniMessage.miniMessage().deserialize(actionbar,
                     Placeholder.unparsed("time", String.format(Locale.ROOT, "%.1f", left / 20.0))));
         }
+    }
+
+    /**
+     * Полёт как у мыши: W/S — вперёд/назад по взгляду, A/D — вбок, прыжок — вверх,
+     * присед — вниз, бег — быстрее. Без нажатых клавиш игрок зависает в воздухе.
+     */
+    private void fly(Transform t, Location loc) {
+        Player player = t.player;
+        Input input = player.getCurrentInput();
+        double yaw = Math.toRadians(loc.getYaw());
+        Vector forward = pitchFlight ? loc.getDirection() : new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vector right = new Vector(-Math.cos(yaw), 0, -Math.sin(yaw));
+        Vector dir = new Vector();
+        if (input.isForward()) {
+            dir.add(forward);
+        }
+        if (input.isBackward()) {
+            dir.subtract(forward);
+        }
+        if (input.isRight()) {
+            dir.add(right);
+        }
+        if (input.isLeft()) {
+            dir.subtract(right);
+        }
+        if (input.isJump()) {
+            dir.setY(dir.getY() + 1);
+        }
+        if (input.isSneak()) {
+            dir.setY(dir.getY() - 1);
+        }
+        Vector target = new Vector();
+        if (dir.lengthSquared() > 1.0E-6) {
+            target = dir.normalize().multiply(flySpeed * (input.isSprint() ? sprintMultiplier : 1.0));
+        }
+        t.velocity.add(target.subtract(t.velocity).multiply(acceleration));
+        if (t.velocity.lengthSquared() < 1.0E-5) {
+            t.velocity.zero();
+        }
+        player.setVelocity(t.velocity);
     }
 
     /** Снять превращение. */
@@ -268,10 +345,21 @@ public final class WitchBook extends AbilityItem {
         if (t.bat.isValid()) {
             t.bat.remove();
         }
-        restoreFlight(player, t.prevAllowFlight, t.prevFlying, t.prevFlySpeed);
+        player.setGravity(t.prevGravity);
+        player.setInvisible(t.prevInvisible);
+        if (t.antiKick) {
+            player.removePotionEffect(PotionEffectType.LEVITATION);
+        }
+        player.setVelocity(new Vector());
         player.getPersistentDataContainer().remove(stateKey);
         for (Player other : Bukkit.getOnlinePlayers()) {
             other.showEntity(plugin, player);
+        }
+        if (hideFromSelf && player.isOnline()) {
+            player.updateInventory(); // вернуть игроку настоящие вещи на экране
+        }
+        if (hideCosmetics) {
+            CosmeticsHook.show(player);
         }
         player.setFallDistance(0);
         if (fallProtectionTicks > 0) {
@@ -364,13 +452,20 @@ public final class WitchBook extends AbilityItem {
         if (state != null && !transforms.containsKey(player.getUniqueId())) {
             String[] parts = state.split(";");
             try {
-                restoreFlight(player, Boolean.parseBoolean(parts[0]), Boolean.parseBoolean(parts[1]),
-                        Float.parseFloat(parts[2]));
+                if (parts.length == 3 && STATE_V2.equals(parts[0])) {
+                    player.setGravity(Boolean.parseBoolean(parts[1]));
+                    player.setInvisible(Boolean.parseBoolean(parts[2]));
+                } else {
+                    // формат 0.3.0: allowFlight;flying;flySpeed
+                    restoreFlight(player, Boolean.parseBoolean(parts[0]), Boolean.parseBoolean(parts[1]),
+                            Float.parseFloat(parts[2]));
+                }
             } catch (RuntimeException e) {
-                restoreFlight(player, false, false, 0.1f);
+                player.setGravity(true);
+                player.setInvisible(false);
             }
             player.getPersistentDataContainer().remove(stateKey);
-            plugin.getLogger().info(ID + ": " + player.getName() + " — восстановлен полёт после незавершённого превращения.");
+            plugin.getLogger().info(ID + ": " + player.getName() + " — восстановлен после незавершённого превращения.");
         }
         // скрыть от вошедшего тех, кто сейчас в облике мыши
         if (hidePlayer) {
@@ -400,6 +495,14 @@ public final class WitchBook extends AbilityItem {
                     end(t, true);
                 }
             });
+        }
+    }
+
+    /** В облике мыши полётом управляет плагин — ванильный полёт (двойной прыжок) не включаем. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onToggleFlight(PlayerToggleFlightEvent event) {
+        if (event.isFlying() && transforms.containsKey(event.getPlayer().getUniqueId())) {
+            event.setCancelled(true);
         }
     }
 

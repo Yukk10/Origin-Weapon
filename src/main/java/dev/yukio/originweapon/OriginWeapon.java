@@ -4,6 +4,7 @@ import dev.yukio.originweapon.command.OriginWeaponCommand;
 import dev.yukio.originweapon.config.ConfigUpdater;
 import dev.yukio.originweapon.cooldown.CooldownManager;
 import dev.yukio.originweapon.effect.FreezeController;
+import dev.yukio.originweapon.hook.CosmeticsHook;
 import dev.yukio.originweapon.hook.ItemsAdderHook;
 import dev.yukio.originweapon.item.ItemRegistry;
 import dev.yukio.originweapon.item.arachnid.SpiderWeapon;
@@ -38,6 +39,7 @@ public final class OriginWeapon extends JavaPlugin {
         debug = getConfig().getBoolean("debug", false);
 
         ItemsAdderHook.init(getLogger());
+        CosmeticsHook.init(getLogger());
 
         cooldowns = new CooldownManager(this);
         cooldowns.start();

@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Дополняет config.yml на сервере недостающими ключами из дефолтного конфига
@@ -22,6 +23,15 @@ import java.util.List;
 public final class ConfigUpdater {
 
     private static final String VERSION_KEY = "config-version";
+
+    /**
+     * Ключи, которые больше не используются: удаляются из конфига на сервере,
+     * если его версия меньше указанной.
+     */
+    private static final Map<Integer, List<String>> OBSOLETE_KEYS = Map.of(
+            4, List.of(
+                    "items.witch_book.transform.fly-speed",
+                    "items.witch_book.transform.force-flight"));
 
     private ConfigUpdater() {
     }
@@ -59,12 +69,13 @@ public final class ConfigUpdater {
 
         int defaultVersion = defaults.getInt(VERSION_KEY, 1);
         int currentVersion = current.getInt(VERSION_KEY, 0);
+        List<String> removed = removeObsolete(current, currentVersion);
         boolean versionChanged = currentVersion < defaultVersion;
         if (versionChanged) {
             current.set(VERSION_KEY, defaultVersion);
         }
 
-        if (added.isEmpty() && !versionChanged) {
+        if (added.isEmpty() && removed.isEmpty() && !versionChanged) {
             return;
         }
 
@@ -82,7 +93,24 @@ public final class ConfigUpdater {
                 .toList();
         plugin.getLogger().info("config.yml обновлён (версия " + currentVersion + " → " + Math.max(currentVersion, defaultVersion)
                 + "), добавлено: " + (topLevel.isEmpty() ? "—" : String.join(", ", topLevel))
+                + (removed.isEmpty() ? "" : ", удалено устаревшее: " + String.join(", ", removed))
                 + ". Копия старого файла: config.yml.bak");
+    }
+
+    /** Удалить ключи, устаревшие для версий конфига новее currentVersion. */
+    public static List<String> removeObsolete(YamlConfiguration current, int currentVersion) {
+        List<String> removed = new ArrayList<>();
+        OBSOLETE_KEYS.forEach((version, keys) -> {
+            if (currentVersion < version) {
+                for (String key : keys) {
+                    if (current.contains(key)) {
+                        current.set(key, null);
+                        removed.add(key);
+                    }
+                }
+            }
+        });
+        return removed;
     }
 
     /**

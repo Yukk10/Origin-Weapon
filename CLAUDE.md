@@ -39,9 +39,13 @@ Paper 26.3, Java 25, Gradle 9 (Kotlin DSL). Пакет: `dev.yukio.originweapon`
 - `util/Targets` — выбор целей и проверка PvP/регионов пробным `EntityDamageByEntityEvent`
   (работает с WorldGuard и любой защитой без зависимости); урон — `Targets.damage`
 - `hook/ItemsAdderHook` — ItemsAdder через рефлексию (softdepend, без compile-зависимости)
+- `hook/CosmeticsHook` — скрыть/показать косметику HMCCosmetics (рефлексия, softdepend)
 - `effect/ParticleEffect` (частицы, в т.ч. BLOCK/DUST, кольца и линии), `effect/SoundEffect`,
   `effect/PotionSpec` (эффекты зелий), `effect/FreezeController` (заморозка экрана) — из конфига
-- `config/ConfigUpdater` — дописывает недостающие ключи с комментариями, делает `config.yml.bak`
+- `config/ConfigUpdater` — дописывает недостающие ключи с комментариями, делает `config.yml.bak`;
+  устаревшие ключи удаляются через `OBSOLETE_KEYS` (по `config-version`)
+- Полёт/невидимость не делать через `allowFlight`/`setFlying` — их перебивают другие плагины
+  (Origins-Reborn); полёт — гравитация off + скорость по `getCurrentInput()`
 - `command/OriginWeaponCommand` — `/originweapon give|list|reload` (Brigadier, алиас `/ow`)
 - Таблицу предметов в README обновлять при добавлении каждого предмета
 

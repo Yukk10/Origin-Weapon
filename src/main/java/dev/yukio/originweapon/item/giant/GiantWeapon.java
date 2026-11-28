@@ -15,6 +15,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
@@ -80,6 +81,8 @@ public final class GiantWeapon extends AbilityItem {
     private double liftSkipCenter;
     private int liftSearch;
     private float liftViewRange;
+    /** Яркость копий 0..15; -1 — как у блока над поверхностью (auto). */
+    private int liftBrightness;
 
     public GiantWeapon(OriginWeapon plugin) {
         super(plugin, ID);
@@ -117,6 +120,18 @@ public final class GiantWeapon extends AbilityItem {
         liftSkipCenter = Math.max(0, section.getDouble("wave.blocks.skip-center-radius", 1.0));
         liftSearch = Math.max(0, section.getInt("wave.blocks.search-height", 2));
         liftViewRange = (float) Math.max(0.1, section.getDouble("wave.blocks.view-range", 1.0));
+        String brightness = section.getString("wave.blocks.brightness", "15").trim();
+        if (brightness.equalsIgnoreCase("auto")) {
+            liftBrightness = -1;
+        } else {
+            try {
+                liftBrightness = Math.clamp(Integer.parseInt(brightness), 0, 15);
+            } catch (NumberFormatException e) {
+                plugin.getLogger().warning("items." + ID + ".wave.blocks.brightness: ожидается 0-15 или auto, а не '"
+                        + brightness + "' — ставлю 15.");
+                liftBrightness = 15;
+            }
+        }
         ConfigurationSection wave = section.getConfigurationSection("wave");
         waveParticles = wave == null ? List.of() : ParticleEffect.parseList(wave, "particles", log);
         ConfigurationSection fx = section.getConfigurationSection("effects");
@@ -345,8 +360,17 @@ public final class GiantWeapon extends AbilityItem {
         Transformation raised = new Transformation(translation, rotation, new Vector3f(1, 1, 1), new Quaternionf());
 
         BlockData data = block.getBlockData();
+        // копия стоит внутри настоящего блока, где свет 0 — без этого она чёрная
+        Display.Brightness light;
+        if (liftBrightness >= 0) {
+            light = new Display.Brightness(liftBrightness, liftBrightness);
+        } else {
+            Block above = block.getRelative(BlockFace.UP);
+            light = new Display.Brightness(above.getLightFromBlocks(), above.getLightFromSky());
+        }
         BlockDisplay display = block.getWorld().spawn(block.getLocation(), BlockDisplay.class, d -> {
             d.setBlock(data);
+            d.setBrightness(light);
             d.setPersistent(false);
             d.setTransformation(REST);
             d.setViewRange(liftViewRange);

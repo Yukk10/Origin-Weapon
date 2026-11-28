@@ -32,6 +32,12 @@ public record SoundEffect(Sound sound) {
         }
     }
 
+    public static void playAll(List<SoundEffect> sounds, Location at) {
+        for (SoundEffect sound : sounds) {
+            sound.play(at);
+        }
+    }
+
     public static List<SoundEffect> parseList(ConfigurationSection section, String path, Logger logger) {
         List<SoundEffect> result = new ArrayList<>();
         String where = section.getCurrentPath() + "." + path;

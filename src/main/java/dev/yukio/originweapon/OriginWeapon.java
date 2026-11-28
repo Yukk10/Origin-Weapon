@@ -2,9 +2,15 @@ package dev.yukio.originweapon;
 
 import dev.yukio.originweapon.command.OriginWeaponCommand;
 import dev.yukio.originweapon.config.ConfigUpdater;
+import dev.yukio.originweapon.cooldown.CooldownManager;
+import dev.yukio.originweapon.effect.FreezeController;
 import dev.yukio.originweapon.hook.ItemsAdderHook;
 import dev.yukio.originweapon.item.ItemRegistry;
+import dev.yukio.originweapon.item.arachnid.SpiderWeapon;
 import dev.yukio.originweapon.item.avian.AvianWeapon;
+import dev.yukio.originweapon.item.giant.GiantWeapon;
+import dev.yukio.originweapon.item.winter.WinterWeapon;
+import dev.yukio.originweapon.item.witch.WitchBook;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -19,6 +25,8 @@ public final class OriginWeapon extends JavaPlugin {
 
     private NamespacedKey itemIdKey;
     private ItemRegistry registry;
+    private CooldownManager cooldowns;
+    private FreezeController freeze;
     private boolean debug;
 
     @Override
@@ -31,9 +39,19 @@ public final class OriginWeapon extends JavaPlugin {
 
         ItemsAdderHook.init(getLogger());
 
+        cooldowns = new CooldownManager(this);
+        cooldowns.start();
+        getServer().getPluginManager().registerEvents(cooldowns, this);
+        freeze = new FreezeController(this);
+        getServer().getPluginManager().registerEvents(freeze, this);
+
         registry = new ItemRegistry(this);
         // ── предметы ─────────────────────────────────────────
         registry.register(new AvianWeapon(this));
+        registry.register(new SpiderWeapon(this));
+        registry.register(new WitchBook(this));
+        registry.register(new GiantWeapon(this));
+        registry.register(new WinterWeapon(this));
         // ─────────────────────────────────────────────────────
         registry.loadAll();
 
@@ -47,6 +65,12 @@ public final class OriginWeapon extends JavaPlugin {
         if (registry != null) {
             registry.shutdown();
         }
+        if (freeze != null) {
+            freeze.releaseAll();
+        }
+        if (cooldowns != null) {
+            cooldowns.stop();
+        }
     }
 
     /** Перечитать config.yml (с дописыванием новых ключей) и настройки всех предметов. */
@@ -59,6 +83,14 @@ public final class OriginWeapon extends JavaPlugin {
 
     public ItemRegistry registry() {
         return registry;
+    }
+
+    public CooldownManager cooldowns() {
+        return cooldowns;
+    }
+
+    public FreezeController freeze() {
+        return freeze;
     }
 
     /** PDC-ключ originweapon:item_id. */

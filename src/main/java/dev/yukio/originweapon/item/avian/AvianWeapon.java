@@ -18,8 +18,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInputEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.util.Vector;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -61,7 +64,6 @@ public final class AvianWeapon extends AbstractOriginItem implements Listener {
     }
 
     private final Map<UUID, JumpState> states = new HashMap<>();
-    private final Map<UUID, Integer> readyAtTick = new HashMap<>();
 
     // --- настройки ---
     private boolean mainHand;
@@ -72,6 +74,7 @@ public final class AvianWeapon extends AbstractOriginItem implements Listener {
     private double forwardBoost;
     private boolean requireGroundJump;
     private int cooldownTicks;
+    private boolean cooldownOnItem;
     private String cooldownMessage;
     private boolean resetFallDistance;
     private boolean allowInWater;
@@ -101,6 +104,7 @@ public final class AvianWeapon extends AbstractOriginItem implements Listener {
         forwardBoost = jump.getDouble("forward-boost", 0.0);
         requireGroundJump = jump.getBoolean("require-ground-jump", true);
         cooldownTicks = Math.max(0, jump.getInt("cooldown-ticks", 0));
+        cooldownOnItem = jump.getBoolean("cooldown-on-item", true);
         cooldownMessage = jump.getString("cooldown-message", "");
         resetFallDistance = jump.getBoolean("reset-fall-distance", true);
         allowInWater = jump.getBoolean("allow-in-water", false);
@@ -131,7 +135,6 @@ public final class AvianWeapon extends AbstractOriginItem implements Listener {
     @Override
     public void shutdown() {
         states.clear();
-        readyAtTick.clear();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -164,9 +167,9 @@ public final class AvianWeapon extends AbstractOriginItem implements Listener {
             return;
         }
 
-        Integer readyAt = readyAtTick.get(uuid);
-        if (readyAt != null && now < readyAt) {
-            sendCooldown(player, readyAt - now);
+        int cooldownLeft = plugin.cooldowns().remaining(player, ID);
+        if (cooldownLeft > 0) {
+            sendCooldown(player, cooldownLeft);
             return;
         }
 
@@ -176,9 +179,7 @@ public final class AvianWeapon extends AbstractOriginItem implements Listener {
         }
         performDoubleJump(player, state);
         state.phase = Phase.USED;
-        if (cooldownTicks > 0) {
-            readyAtTick.put(uuid, now + cooldownTicks);
-        }
+        plugin.cooldowns().start(player, ID, cooldownTicks, cooldownOnItem, heldStack(player));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -215,7 +216,6 @@ public final class AvianWeapon extends AbstractOriginItem implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         states.remove(event.getPlayer().getUniqueId());
-        readyAtTick.remove(event.getPlayer().getUniqueId());
     }
 
     private void performDoubleJump(Player player, JumpState state) {
@@ -253,6 +253,18 @@ public final class AvianWeapon extends AbstractOriginItem implements Listener {
         PlayerInventory inv = player.getInventory();
         return (mainHand && matches(inv.getItemInMainHand()))
                 || (offHand && matches(inv.getItemInOffHand()));
+    }
+
+    /** Живой стак предмета из той руки, где он лежит (для показа КД на предмете). */
+    private @Nullable ItemStack heldStack(Player player) {
+        PlayerInventory inv = player.getInventory();
+        if (mainHand && matches(inv.getItemInMainHand())) {
+            return inv.getItem(EquipmentSlot.HAND);
+        }
+        if (offHand && matches(inv.getItemInOffHand())) {
+            return inv.getItem(EquipmentSlot.OFF_HAND);
+        }
+        return null;
     }
 
     private boolean canDoubleJump(Player player) {

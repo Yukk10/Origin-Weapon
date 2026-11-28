@@ -32,8 +32,15 @@ Paper 26.3, Java 25, Gradle 9 (Kotlin DSL). Пакет: `dev.yukio.originweapon`
 - `item/AbstractOriginItem` — база предмета: `enabled`, `permission`, `name`, `lore`,
   `material`, `itemsadder.{ids,give-id,override-name-lore}`, `matches()`, `createItem()`;
   свои параметры предмет читает в `loadSettings()`
+- `item/AbilityItem` — база для предметов со способностью по ПКМ: секция `ability`
+  (руки, `cooldown-ticks`, `cooldown-on-item`, `cooldown-message`), сама логика — в `activate()`
+- `cooldown/CooldownManager` — все перезарядки: серверные (не сбрасываются выходом/миром/смертью)
+  + ванильный КД на предмете через свою группу `use_cooldown` (`originweapon:<id>`)
+- `util/Targets` — выбор целей и проверка PvP/регионов пробным `EntityDamageByEntityEvent`
+  (работает с WorldGuard и любой защитой без зависимости); урон — `Targets.damage`
 - `hook/ItemsAdderHook` — ItemsAdder через рефлексию (softdepend, без compile-зависимости)
-- `effect/ParticleEffect`, `effect/SoundEffect` — списки частиц/звуков из конфига
+- `effect/ParticleEffect` (частицы, в т.ч. BLOCK/DUST, кольца и линии), `effect/SoundEffect`,
+  `effect/PotionSpec` (эффекты зелий), `effect/FreezeController` (заморозка экрана) — из конфига
 - `config/ConfigUpdater` — дописывает недостающие ключи с комментариями, делает `config.yml.bak`
 - `command/OriginWeaponCommand` — `/originweapon give|list|reload` (Brigadier, алиас `/ow`)
 - Таблицу предметов в README обновлять при добавлении каждого предмета

@@ -7,7 +7,7 @@
 # ─────────────────────────────────────────────────────────────
 
 # Версия структуры конфига. Не меняйте вручную.
-config-version: 2
+config-version: 3
 
 # Включить отладочные сообщения в консоль
 debug: false
@@ -36,7 +36,36 @@ messages:
 #                          "id" (любой namespace) или "namespace:id"
 #     give-id            — что выдаёт /originweapon give ("" — первый из ids)
 #     override-name-lore — true: ставить name/lore из конфига и на предмет ItemsAdder
+#   ability    — (предметы с ПКМ) общие настройки способности:
+#     main-hand / off-hand — из какой руки срабатывает
+#     cooldown-ticks       — перезарядка в тиках (20 тиков = 1 секунда)
+#     cooldown-on-item     — показывать КД на самом предмете (ванильная перезарядка,
+#                            как у жемчуга Эндера); не сбрасывается выходом, сменой мира, смертью
+#     cooldown-message     — action bar во время КД, <time> — секунды; "" — не показывать
+#     cancel-vanilla-use   — отменять обычное использование предмета
 #   Остальные поля — параметры конкретного предмета.
+#
+# Форматы списков:
+#   эффекты: - type: SLOWNESS        # SLOWNESS, WITHER, WEAVING, DARKNESS, NAUSEA, RESISTANCE ...
+#              duration-ticks: 100   # длительность (20 тиков = 1 сек)
+#              amplifier: 0          # уровень: 0 = I, 1 = II, 2 = III
+#              particles: true       # частицы эффекта
+#              icon: true            # иконка эффекта
+#   частицы: - type: CLOUD           # CLOUD, POOF, SNOWFLAKE, BLOCK, DUST, ITEM_COBWEB ...
+#              shape: POINT          # POINT — облако в точке, RING — кольцо наружу
+#              count: 10             # количество
+#              radius: 0.6           # радиус кольца (RING)
+#              offset-x/y/z: 0.3     # разброс (POINT)
+#              speed: 0.05           # скорость
+#              block: ground         # для BLOCK-частиц: ground (блок под ногами) или материал (ICE ...)
+#              color: "#9fe3ff"      # для DUST
+#              size: 1.0             # размер DUST
+#   звуки:   - key: "minecraft:entity.wind_charge.wind_burst"
+#              source: PLAYER
+#              volume: 1.0
+#              pitch: 1.0
+#   respect-protection: true — эффекты/урон/отбрасывание не действуют там, где PvP или урон
+#                              мобам запрещён (WorldGuard и другие плагины защиты)
 items:
 
   # ── Оружие авианов: двойной прыжок ───────────────────────────
@@ -73,6 +102,9 @@ items:
       require-ground-jump: true
       # Перезарядка в тиках (20 тиков = 1 секунда). 0 — без перезарядки
       cooldown-ticks: 0
+      # Показывать перезарядку на самом предмете (ванильный КД, как у жемчуга Эндера).
+      # КД не сбрасывается выходом с сервера, сменой мира и смертью
+      cooldown-on-item: true
       # Сообщение в action bar во время перезарядки. <time> — секунды. "" — не показывать
       cooldown-message: "<gray>Двойной прыжок через <white><time></white> сек."
       # Сбрасывать накопленную высоту падения в момент двойного прыжка
@@ -123,4 +155,519 @@ items:
         - key: "minecraft:entity.wind_charge.wind_burst"
           source: PLAYER
           volume: 0.8
+          pitch: 1.2
+
+  # ── Лапки Арахнида: паучья нить ──────────────────────────────
+  # ПКМ — нить по взгляду. Попала в блок — игрока притягивает к нему.
+  # Попала в существо — притягивает к нему, по прибытии цель получает эффекты.
+  spider_weapon:
+    enabled: true
+    permission: ""
+    name: "<#b48cff>Лапки Арахнида"
+    lore:
+      - "<gray>ПКМ — выпустить <white>паучью нить</white>."
+      - "<dark_gray>Притягивает к блоку или существу"
+    material: STRING
+    itemsadder:
+      ids:
+        - "spider_weapon"
+      give-id: ""
+      override-name-lore: false
+
+    ability:
+      main-hand: true
+      off-hand: true
+      cooldown-ticks: 200
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+
+    web:
+      # Дальность нити (блоков)
+      range: 24
+      # Толщина нити для попадания по существам
+      ray-size: 0.3
+      # Может ли нить цепляться за существ (false — только блоки)
+      hit-entities: true
+      # Запускать перезарядку при промахе
+      cooldown-on-miss: false
+      # Частицы нити: расстояние между точками и как часто рисовать во время полёта
+      particle-spacing: 0.4
+      particle-interval-ticks: 2
+      particles:
+        - type: ITEM_COBWEB
+          count: 1
+          offset-x: 0.02
+          offset-y: 0.02
+          offset-z: 0.02
+          speed: 0.0
+        - type: WHITE_ASH
+          count: 1
+          offset-x: 0.05
+          offset-y: 0.05
+          offset-z: 0.05
+          speed: 0.0
+      # Звуки выстрела нитью
+      sounds:
+        - key: "minecraft:entity.fishing_bobber.throw"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.7
+        - key: "minecraft:entity.spider.ambient"
+          source: PLAYER
+          volume: 0.6
+          pitch: 1.3
+
+    pull:
+      # Скорость притягивания (блоков за тик)
+      speed: 1.2
+      # На каком расстоянии от цели остановиться
+      stop-distance-block: 1.5
+      stop-distance-entity: 2.0
+      # Максимальное время притягивания (тиков)
+      max-ticks: 40
+      # Сохранить часть скорости по прибытии (0 — резкая остановка)
+      arrive-velocity-multiplier: 0.3
+      # Не получать урон от падения за счёт притягивания
+      reset-fall-distance: true
+      # Присед прерывает притягивание
+      cancel-on-sneak: true
+      # Частицы у игрока по прибытии
+      arrive-particles:
+        - type: POOF
+          count: 8
+          offset-x: 0.3
+          offset-y: 0.3
+          offset-z: 0.3
+          speed: 0.02
+
+    # Что получает существо, к которому притянулся игрок
+    hit:
+      respect-protection: true
+      # Доп. урон (0 — без урона)
+      damage: 0.0
+      effects:
+        - type: SLOWNESS
+          duration-ticks: 100
+          amplifier: 0
+        - type: WITHER
+          duration-ticks: 60
+          amplifier: 0
+        - type: WEAVING
+          duration-ticks: 200
+          amplifier: 0
+      particles:
+        - type: ITEM_COBWEB
+          count: 20
+          offset-x: 0.4
+          offset-y: 0.6
+          offset-z: 0.4
+          speed: 0.05
+        - type: POOF
+          count: 10
+          offset-x: 0.3
+          offset-y: 0.4
+          offset-z: 0.3
+          speed: 0.03
+      sounds:
+        - key: "minecraft:entity.spider.hurt"
+          source: PLAYER
+          volume: 0.8
+          pitch: 0.8
+
+  # ── Книга Ведьмы: облик летучей мыши ─────────────────────────
+  # ПКМ — игрок превращается в летучую мышь и может летать. На месте
+  # превращения остаётся ядовитый дым. Превращение снимается по таймеру,
+  # при выходе, смерти, смене мира/режима игры, перезагрузке плагина.
+  witch_book:
+    enabled: true
+    permission: ""
+    name: "<#7a4cff>Книга Ведьмы"
+    lore:
+      - "<gray>ПКМ — обернуться <white>летучей мышью</white>."
+      - "<dark_gray>Оставляет за собой ядовитый дым"
+    material: BOOK
+    itemsadder:
+      ids:
+        - "witch_book"
+      give-id: ""
+      override-name-lore: false
+
+    ability:
+      main-hand: true
+      off-hand: true
+      cooldown-ticks: 900
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+
+    transform:
+      # Длительность облика мыши (тиков, 300 = 15 сек)
+      duration-ticks: 300
+      # Скорость полёта (стандарт игрока — 0.1)
+      fly-speed: 0.08
+      # Не давать выключить полёт двойным прыжком
+      force-flight: true
+      # Скрыть игрока от остальных (видна только мышь)
+      hide-player: true
+      # Показывать мышь самому игроку (обычно мешает обзору)
+      show-bat-to-self: false
+      # Мышь без звуков
+      silent-bat: false
+      # Высота мыши относительно ног игрока
+      bat-y-offset: 0.6
+      # Урон по мыши от существ переходит на игрока
+      redirect-bat-damage: true
+      # В облике мыши нельзя атаковать, ломать/ставить блоки и взаимодействовать
+      block-actions: true
+      # Сколько тиков после окончания не получать урон от падения
+      fall-protection-ticks: 200
+      # Action bar с оставшимся временем, <time> — секунды. "" — не показывать
+      actionbar: "<#7a4cff>Облик мыши: <white><time></white> сек."
+      # Частицы за мышью во время полёта
+      trail-interval-ticks: 4
+      trail-particles:
+        - type: SMOKE
+          count: 2
+          offset-x: 0.1
+          offset-y: 0.1
+          offset-z: 0.1
+          speed: 0.0
+      start-particles:
+        - type: LARGE_SMOKE
+          count: 40
+          offset-x: 0.5
+          offset-y: 0.8
+          offset-z: 0.5
+          speed: 0.03
+        - type: SQUID_INK
+          count: 20
+          offset-x: 0.4
+          offset-y: 0.6
+          offset-z: 0.4
+          speed: 0.05
+        - type: WITCH
+          count: 25
+          offset-x: 0.5
+          offset-y: 0.8
+          offset-z: 0.5
+          speed: 0.1
+      start-sounds:
+        - key: "minecraft:entity.bat.takeoff"
+          source: PLAYER
+          volume: 1.0
+          pitch: 1.0
+        - key: "minecraft:entity.evoker.cast_spell"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.2
+      end-particles:
+        - type: LARGE_SMOKE
+          count: 25
+          offset-x: 0.4
+          offset-y: 0.6
+          offset-z: 0.4
+          speed: 0.02
+      end-sounds:
+        - key: "minecraft:entity.bat.death"
+          source: PLAYER
+          volume: 0.6
+          pitch: 1.4
+
+    # Ядовитый дым на месте превращения
+    toxic-cloud:
+      enabled: true
+      # Сколько держится (тиков, 100 = 5 сек)
+      duration-ticks: 100
+      # Размер облака
+      radius: 2.5
+      height: 1.5
+      # Как часто проверять, кто стоит в дыму (тиков)
+      check-interval-ticks: 10
+      # Действует ли на самого ведьму
+      affect-owner: false
+      respect-protection: true
+      effects:
+        - type: DARKNESS
+          duration-ticks: 100
+          amplifier: 0
+        - type: NAUSEA
+          duration-ticks: 100
+          amplifier: 0
+      particles:
+        - type: LARGE_SMOKE
+          count: 12
+          offset-x: 1.2
+          offset-y: 0.2
+          offset-z: 1.2
+          speed: 0.0
+        - type: DUST
+          color: "#3b5f2a"
+          size: 1.6
+          count: 20
+          offset-x: 1.3
+          offset-y: 0.3
+          offset-z: 1.3
+          speed: 0.0
+      sounds:
+        - key: "minecraft:block.fire.extinguish"
+          source: PLAYER
+          volume: 0.6
+          pitch: 0.6
+
+  # ── Реликвия гиганта: «Землетрясение» ────────────────────────
+  # ПКМ — удар о землю: сопротивление себе, отбрасывание, урон и замедление
+  # всем в радиусе (и в воздухе тоже), рядом с центром — доп. урон.
+  gigant_weapon:
+    enabled: true
+    permission: ""
+    name: "<#c9a26b>Реликвия гиганта"
+    lore:
+      - "<gray>ПКМ — <white>Землетрясение</white>."
+      - "<dark_gray>Отбрасывает и ранит всех вокруг"
+    material: MACE
+    itemsadder:
+      ids:
+        - "gigant_weapon"
+      give-id: ""
+      override-name-lore: false
+
+    ability:
+      main-hand: true
+      off-hand: true
+      # 500 тиков = 25 сек
+      cooldown-ticks: 500
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+
+    quake:
+      # Срабатывает только стоя на земле
+      require-on-ground: false
+      # Радиус (по горизонтали) и высота зоны действия
+      radius: 6.0
+      height: 4.0
+      # Задевает существ в воздухе
+      affect-airborne: true
+      respect-protection: true
+      # Урон (6.0 = 3 сердца)
+      damage: 6.0
+      # Близко к центру — доп. урон
+      center-radius: 2.5
+      center-bonus-damage: 4.0
+      knockback:
+        horizontal: 1.2
+        vertical: 0.5
+        # Дальние цели отбрасывает слабее
+        falloff: true
+      # Эффекты целям
+      target-effects:
+        - type: SLOWNESS
+          duration-ticks: 60
+          amplifier: 0
+      # Эффекты самому гиганту (RESISTANCE amplifier 2 = Сопротивление III на 8 сек)
+      self-effects:
+        - type: RESISTANCE
+          duration-ticks: 160
+          amplifier: 2
+
+    # Волна трещин по земле
+    wave:
+      enabled: true
+      # Скорость расхождения волны (блоков за тик)
+      speed: 0.75
+      particles:
+        - type: BLOCK
+          block: ground
+          count: 28
+          speed: 0.15
+        - type: BLOCK_CRUMBLE
+          block: ground
+          count: 14
+          speed: 0.05
+
+    effects:
+      center-particles:
+        - type: EXPLOSION
+          count: 3
+          offset-x: 0.6
+          offset-y: 0.2
+          offset-z: 0.6
+          speed: 0.0
+        - type: BLOCK
+          block: ground
+          count: 60
+          offset-x: 1.0
+          offset-y: 0.2
+          offset-z: 1.0
+          speed: 0.2
+        - type: CAMPFIRE_COSY_SMOKE
+          count: 6
+          offset-x: 0.8
+          offset-y: 0.1
+          offset-z: 0.8
+          speed: 0.02
+      hit-particles:
+        - type: CRIT
+          count: 10
+          offset-x: 0.3
+          offset-y: 0.4
+          offset-z: 0.3
+          speed: 0.2
+      sounds:
+        - key: "minecraft:entity.generic.explode"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.7
+        - key: "minecraft:entity.warden.attack_impact"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.8
+
+  # ── Посох зимы: ледяной залп ─────────────────────────────────
+  # ПКМ — над игроком собирается ледяное облако, после подготовки из него
+  # летят осколки во всех в радиусе: заморозка экрана + замедление.
+  winter_weapon:
+    enabled: true
+    permission: ""
+    name: "<#9fe3ff>Посох зимы"
+    lore:
+      - "<gray>ПКМ — призвать <white>ледяное облако</white>."
+      - "<dark_gray>Замораживает всех вокруг"
+    material: BLAZE_ROD
+    itemsadder:
+      ids:
+        - "winter_weapon"
+      give-id: ""
+      override-name-lore: false
+
+    ability:
+      main-hand: true
+      off-hand: true
+      # 400 тиков = 20 сек
+      cooldown-ticks: 400
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+
+    cast:
+      # Время подготовки (тиков, 40 = 2 сек)
+      duration-ticks: 40
+      # Высота облака над головой
+      cloud-height: 3.0
+      particle-interval-ticks: 2
+      cloud-particles:
+        - type: SNOWFLAKE
+          count: 14
+          offset-x: 1.2
+          offset-y: 0.25
+          offset-z: 1.2
+          speed: 0.01
+        - type: CLOUD
+          count: 6
+          offset-x: 1.0
+          offset-y: 0.15
+          offset-z: 1.0
+          speed: 0.0
+        - type: DUST
+          color: "#bfefff"
+          size: 1.4
+          count: 10
+          offset-x: 1.1
+          offset-y: 0.2
+          offset-z: 1.1
+          speed: 0.0
+      # Эффекты кастующему на время подготовки (пусто — нет)
+      caster-effects: []
+      sounds:
+        - key: "minecraft:entity.evoker.prepare_attack"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.6
+        - key: "minecraft:block.powder_snow.place"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.8
+
+    throw:
+      # Радиус поиска целей
+      radius: 8.0
+      # Максимум целей (0 — все в радиусе)
+      max-targets: 0
+      # Бить только тех, кого видно
+      line-of-sight: true
+      respect-protection: true
+      # Скорость осколков (блоков за тик) и время жизни
+      shard-speed: 1.0
+      shard-max-ticks: 40
+      shard-particles:
+        - type: SNOWFLAKE
+          count: 3
+          offset-x: 0.05
+          offset-y: 0.05
+          offset-z: 0.05
+          speed: 0.0
+        - type: BLOCK
+          block: ICE
+          count: 2
+          offset-x: 0.05
+          offset-y: 0.05
+          offset-z: 0.05
+          speed: 0.0
+      burst-particles:
+        - type: SNOWFLAKE
+          shape: RING
+          count: 24
+          radius: 0.8
+          speed: 0.15
+        - type: BLOCK
+          block: ICE
+          count: 30
+          offset-x: 1.0
+          offset-y: 0.2
+          offset-z: 1.0
+          speed: 0.1
+      sounds:
+        - key: "minecraft:entity.breeze.shoot"
+          source: PLAYER
+          volume: 1.0
+          pitch: 1.4
+        - key: "minecraft:block.glass.break"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.6
+
+    hit:
+      # Урон осколком (0 — без урона)
+      damage: 0.0
+      # Заморозка экрана, как в рыхлом снегу (тиков, 80 = 4 сек)
+      freeze-ticks: 80
+      # Сила заморозки: 139 — полный иней без урона, 140+ — ещё и урон от холода
+      freeze-level: 139
+      effects:
+        - type: SLOWNESS
+          duration-ticks: 80
+          amplifier: 2
+      particles:
+        - type: SNOWFLAKE
+          count: 20
+          offset-x: 0.3
+          offset-y: 0.5
+          offset-z: 0.3
+          speed: 0.05
+        - type: BLOCK
+          block: ICE
+          count: 15
+          offset-x: 0.3
+          offset-y: 0.5
+          offset-z: 0.3
+          speed: 0.1
+      sounds:
+        - key: "minecraft:entity.player.hurt_freeze"
+          source: PLAYER
+          volume: 1.0
+          pitch: 1.0
+        - key: "minecraft:block.glass.break"
+          source: PLAYER
+          volume: 0.6
           pitch: 1.2

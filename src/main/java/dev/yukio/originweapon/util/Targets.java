@@ -10,8 +10,11 @@ import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+
+import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -21,8 +24,25 @@ public final class Targets {
 
     private static final double PROBE_DAMAGE = 0.01;
     private static boolean probing;
+    private static boolean dealing;
 
     private Targets() {
+    }
+
+    /**
+     * true, пока идёт пробное событие или урон, нанесённый самим плагином: обработчики
+     * «ударов игрока» должны их пропускать, иначе способности сработают от своего же урона.
+     */
+    public static boolean isSynthetic() {
+        return probing || dealing;
+    }
+
+    /** Кто на самом деле атакует: стрелок для снаряда, иначе сам damager. */
+    public static @Nullable LivingEntity attacker(@Nullable Entity damager) {
+        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof LivingEntity shooter) {
+            return shooter;
+        }
+        return damager instanceof LivingEntity living ? living : null;
     }
 
     /** true, пока идёт пробное событие урона из {@link #canHarm} (его не надо обрабатывать как настоящую атаку). */
@@ -75,9 +95,14 @@ public final class Targets {
         if (amount <= 0) {
             return;
         }
-        target.damage(amount, DamageSource.builder(DamageType.PLAYER_ATTACK)
-                .withCausingEntity(source)
-                .withDirectEntity(source)
-                .build());
+        dealing = true;
+        try {
+            target.damage(amount, DamageSource.builder(DamageType.PLAYER_ATTACK)
+                    .withCausingEntity(source)
+                    .withDirectEntity(source)
+                    .build());
+        } finally {
+            dealing = false;
+        }
     }
 }

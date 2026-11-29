@@ -8,9 +8,14 @@ import dev.yukio.originweapon.hook.CosmeticsHook;
 import dev.yukio.originweapon.hook.ItemsAdderHook;
 import dev.yukio.originweapon.item.ItemRegistry;
 import dev.yukio.originweapon.item.arachnid.SpiderWeapon;
+import dev.yukio.originweapon.item.bee.BeeStaff;
+import dev.yukio.originweapon.item.ender.DragonEye;
+import dev.yukio.originweapon.item.evoker.EvokerCloak;
+import dev.yukio.originweapon.item.merlin.MerlinFan;
 import dev.yukio.originweapon.item.avian.AvianWeapon;
 import dev.yukio.originweapon.item.giant.GiantWeapon;
 import dev.yukio.originweapon.item.winter.WinterWeapon;
+import dev.yukio.originweapon.util.MeleeHits;
 import dev.yukio.originweapon.item.witch.WitchBook;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -28,6 +33,7 @@ public final class OriginWeapon extends JavaPlugin {
     private ItemRegistry registry;
     private CooldownManager cooldowns;
     private FreezeController freeze;
+    private MeleeHits melee;
     private boolean debug;
 
     @Override
@@ -46,6 +52,8 @@ public final class OriginWeapon extends JavaPlugin {
         getServer().getPluginManager().registerEvents(cooldowns, this);
         freeze = new FreezeController(this);
         getServer().getPluginManager().registerEvents(freeze, this);
+        melee = new MeleeHits();
+        getServer().getPluginManager().registerEvents(melee, this);
 
         registry = new ItemRegistry(this);
         // ── предметы ─────────────────────────────────────────
@@ -54,6 +62,10 @@ public final class OriginWeapon extends JavaPlugin {
         registry.register(new WitchBook(this));
         registry.register(new GiantWeapon(this));
         registry.register(new WinterWeapon(this));
+        registry.register(new EvokerCloak(this));
+        registry.register(new MerlinFan(this));
+        registry.register(new BeeStaff(this));
+        registry.register(new DragonEye(this));
         // ─────────────────────────────────────────────────────
         registry.loadAll();
 
@@ -93,6 +105,10 @@ public final class OriginWeapon extends JavaPlugin {
 
     public FreezeController freeze() {
         return freeze;
+    }
+
+    public MeleeHits melee() {
+        return melee;
     }
 
     /** PDC-ключ originweapon:item_id. */

@@ -37,7 +37,11 @@ Paper 26.3, Java 25, Gradle 9 (Kotlin DSL). Пакет: `dev.yukio.originweapon`
 - `cooldown/CooldownManager` — все перезарядки: серверные (не сбрасываются выходом/миром/смертью)
   + ванильный КД на предмете через свою группу `use_cooldown` (`originweapon:<id>`)
 - `util/Targets` — выбор целей и проверка PvP/регионов пробным `EntityDamageByEntityEvent`
-  (работает с WorldGuard и любой защитой без зависимости); урон — `Targets.damage`
+  (работает с WorldGuard и любой защитой без зависимости); урон — `Targets.damage`;
+  `Targets.isSynthetic()` — обработчики урона должны пропускать пробы и урон самого плагина
+- `util/MeleeHits` — способности «по удару» (ЛКМ): `meleeAttacker(event)` и сила замаха `charge()`
+- Помощники чтения конфига в `AbstractOriginItem`: `readParticles/readSounds/readEffects(section, "a.b")`
+- Мобы/сущности плагина — `setPersistent(false)` + PDC-метка, удалять в `shutdown()`
 - `hook/ItemsAdderHook` — ItemsAdder через рефлексию (softdepend, без compile-зависимости)
 - `hook/CosmeticsHook` — косметика HMCCosmetics (рефлексия, softdepend): `strip()` снимает косметику
   из слотов брони/рук (HMC подменяет эти слоты в пакетах экипировки самому игроку), `restore()` надевает обратно

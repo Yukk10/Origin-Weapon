@@ -1,6 +1,9 @@
 package dev.yukio.originweapon.item;
 
 import dev.yukio.originweapon.OriginWeapon;
+import dev.yukio.originweapon.effect.ParticleEffect;
+import dev.yukio.originweapon.effect.PotionSpec;
+import dev.yukio.originweapon.effect.SoundEffect;
 import dev.yukio.originweapon.hook.ItemsAdderHook;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -101,6 +104,36 @@ public abstract class AbstractOriginItem implements OriginItem {
     /** items.&lt;id&gt;.permission — если задано, способности работают только у игроков с этим правом. */
     protected boolean hasPermission(Player player) {
         return permission.isEmpty() || player.hasPermission(permission);
+    }
+
+    /** Список частиц по пути вида "a.b.list" внутри секции предмета. */
+    protected List<ParticleEffect> readParticles(ConfigurationSection section, String path) {
+        ConfigurationSection parent = parentOf(section, path);
+        return parent == null ? List.of()
+                : ParticleEffect.parseList(parent, leafOf(path), plugin.getLogger());
+    }
+
+    /** Список звуков по пути внутри секции предмета. */
+    protected List<SoundEffect> readSounds(ConfigurationSection section, String path) {
+        ConfigurationSection parent = parentOf(section, path);
+        return parent == null ? List.of()
+                : SoundEffect.parseList(parent, leafOf(path), plugin.getLogger());
+    }
+
+    /** Список эффектов зелий по пути внутри секции предмета. */
+    protected List<PotionSpec> readEffects(ConfigurationSection section, String path) {
+        ConfigurationSection parent = parentOf(section, path);
+        return parent == null ? List.of()
+                : PotionSpec.parseList(parent, leafOf(path), plugin.getLogger());
+    }
+
+    private static @Nullable ConfigurationSection parentOf(ConfigurationSection section, String path) {
+        int dot = path.lastIndexOf('.');
+        return dot < 0 ? section : section.getConfigurationSection(path.substring(0, dot));
+    }
+
+    private static String leafOf(String path) {
+        return path.substring(path.lastIndexOf('.') + 1);
     }
 
     /** Чтение параметров конкретного предмета. */

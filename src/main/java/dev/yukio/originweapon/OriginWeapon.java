@@ -9,10 +9,15 @@ import dev.yukio.originweapon.hook.ItemsAdderHook;
 import dev.yukio.originweapon.item.ItemRegistry;
 import dev.yukio.originweapon.item.arachnid.SpiderWeapon;
 import dev.yukio.originweapon.item.bee.BeeStaff;
+import dev.yukio.originweapon.item.cow.CowBucket;
+import dev.yukio.originweapon.item.elf.ElfQuiver;
+import dev.yukio.originweapon.item.elytra.SkyFirework;
 import dev.yukio.originweapon.item.ender.DragonEye;
 import dev.yukio.originweapon.item.evoker.EvokerCloak;
 import dev.yukio.originweapon.item.flame.FlameTorch;
 import dev.yukio.originweapon.item.merlin.MerlinFan;
+import dev.yukio.originweapon.item.reptile.ReptileShield;
+import dev.yukio.originweapon.item.vampire.BloodStaff;
 import dev.yukio.originweapon.item.avian.AvianWeapon;
 import dev.yukio.originweapon.item.giant.GiantWeapon;
 import dev.yukio.originweapon.item.winter.WinterWeapon;
@@ -68,6 +73,11 @@ public final class OriginWeapon extends JavaPlugin {
         registry.register(new BeeStaff(this));
         registry.register(new DragonEye(this));
         registry.register(new FlameTorch(this));
+        registry.register(new ElfQuiver(this));
+        registry.register(new ReptileShield(this));
+        registry.register(new CowBucket(this));
+        registry.register(new SkyFirework(this));
+        registry.register(new BloodStaff(this));
         // ─────────────────────────────────────────────────────
         registry.loadAll();
 

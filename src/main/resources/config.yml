@@ -7,7 +7,7 @@
 # ─────────────────────────────────────────────────────────────
 
 # Версия структуры конфига. Не меняйте вручную.
-config-version: 7
+config-version: 8
 
 # Включить отладочные сообщения в консоль
 debug: false
@@ -1186,3 +1186,196 @@ items:
           source: HOSTILE
           volume: 0.7
           pitch: 1.2
+
+  # ── Факел пламени ────────────────────────────────────────────
+  # ПКМ — огненная бомба по взгляду. Попадание: взрыв (блоки не ломаются),
+  # осколки ранят всех рядом, на земле огненное поле (частицы, без настоящего огня)
+  # поджигает стоящих. При броске владельца окружает огненная аура: подошедших
+  # близко или ударивших его отталкивает и поджигает.
+  flame_weapon:
+    enabled: true
+    permission: ""
+    name: "<#ff7a1a>Факел пламени"
+    lore:
+      - "<gray>ПКМ — <white>огненная бомба</white>."
+      - "<dark_gray>Окружает владельца огненной аурой"
+    material: TORCH
+    itemsadder:
+      ids:
+        - "flame_weapon"
+      give-id: ""
+      override-name-lore: false
+
+    ability:
+      main-hand: true
+      off-hand: true
+      # 300 тиков = 15 сек
+      cooldown-ticks: 300
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+
+    bomb:
+      # Скорость броска
+      speed: 1.3
+      # Как выглядит бомба в полёте (предмет)
+      item: FIRE_CHARGE
+      # Сколько тиков летит, прежде чем исчезнуть без попадания
+      max-flight-ticks: 100
+      trail-particles:
+        - type: FLAME
+          count: 3
+          offset-x: 0.05
+          offset-y: 0.05
+          offset-z: 0.05
+          speed: 0.01
+        - type: SMOKE
+          count: 2
+          offset-x: 0.05
+          offset-y: 0.05
+          offset-z: 0.05
+          speed: 0.01
+      throw-sounds:
+        - key: "minecraft:entity.blaze.shoot"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.0
+      impact-particles:
+        - type: EXPLOSION
+          count: 2
+          offset-x: 0.3
+          offset-y: 0.2
+          offset-z: 0.3
+          speed: 0.0
+        - type: FLAME
+          count: 50
+          offset-x: 0.6
+          offset-y: 0.4
+          offset-z: 0.6
+          speed: 0.15
+        - type: LAVA
+          count: 12
+          offset-x: 0.4
+          offset-y: 0.2
+          offset-z: 0.4
+          speed: 0.0
+        - type: LARGE_SMOKE
+          count: 20
+          offset-x: 0.6
+          offset-y: 0.4
+          offset-z: 0.6
+          speed: 0.03
+      impact-sounds:
+        - key: "minecraft:entity.generic.explode"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.3
+        - key: "minecraft:block.fire.extinguish"
+          source: PLAYER
+          volume: 0.8
+          pitch: 0.7
+
+    # Осколки бомбы — урон всем рядом с местом попадания
+    shrapnel:
+      radius: 3.5
+      # Урон осколком (5.0 = 2.5 сердца)
+      damage: 5.0
+      # Поджог от осколка (тиков; 0 — не поджигать)
+      fire-ticks: 40
+      respect-protection: true
+      # Частицы осколка (линия от взрыва к цели)
+      particle-spacing: 0.3
+      particles:
+        - type: SMOKE
+          count: 1
+          offset-x: 0.02
+          offset-y: 0.02
+          offset-z: 0.02
+          speed: 0.0
+        - type: SMALL_FLAME
+          count: 1
+          offset-x: 0.02
+          offset-y: 0.02
+          offset-z: 0.02
+          speed: 0.0
+
+    # Огненное поле на месте попадания
+    fire-field:
+      enabled: true
+      # Сколько горит (тиков, 100 = 5 сек)
+      duration-ticks: 100
+      radius: 2.5
+      height: 1.5
+      # Как часто поджигать стоящих в поле (тиков)
+      check-interval-ticks: 5
+      # Время горения (тиков, 60 = 3 сек)
+      fire-ticks: 60
+      # Доп. урон за каждую проверку (0 — только поджог)
+      damage: 0.0
+      # Поджигает ли владельца
+      affect-owner: false
+      particles:
+        - type: FLAME
+          count: 18
+          offset-x: 1.3
+          offset-y: 0.1
+          offset-z: 1.3
+          speed: 0.01
+        - type: SMALL_FLAME
+          count: 10
+          offset-x: 1.3
+          offset-y: 0.2
+          offset-z: 1.3
+          speed: 0.01
+        - type: SMOKE
+          count: 4
+          offset-x: 1.2
+          offset-y: 0.3
+          offset-z: 1.2
+          speed: 0.01
+      sound-interval-ticks: 20
+      sounds:
+        - key: "minecraft:block.fire.ambient"
+          source: PLAYER
+          volume: 1.0
+          pitch: 1.0
+
+    # Огненная аура вокруг владельца после броска
+    aura:
+      enabled: true
+      # Сколько держится (тиков, 100 = 5 сек)
+      duration-ticks: 100
+      # Радиус «стены»
+      radius: 2.0
+      # Как часто проверять подошедших (тиков)
+      check-interval-ticks: 2
+      # Отталкивание подошедшего / ударившего
+      knockback:
+        horizontal: 1.0
+        vertical: 0.3
+      # Поджог (тиков)
+      fire-ticks: 60
+      # Одну и ту же цель — не чаще, чем раз в столько тиков
+      push-cooldown-ticks: 10
+      # Эффекты владельцу на время ауры (например, FIRE_RESISTANCE)
+      self-effects: []
+      particle-interval-ticks: 2
+      particles:
+        - type: FLAME
+          shape: RING
+          count: 20
+          speed: 0.02
+        - type: SMALL_FLAME
+          shape: RING
+          count: 12
+          speed: 0.05
+      start-sounds:
+        - key: "minecraft:item.firecharge.use"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.9
+      push-sounds:
+        - key: "minecraft:entity.blaze.hurt"
+          source: PLAYER
+          volume: 0.6
+          pitch: 1.4

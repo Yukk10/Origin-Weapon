@@ -11,6 +11,7 @@ import dev.yukio.originweapon.item.arachnid.SpiderWeapon;
 import dev.yukio.originweapon.item.bee.BeeStaff;
 import dev.yukio.originweapon.item.ender.DragonEye;
 import dev.yukio.originweapon.item.evoker.EvokerCloak;
+import dev.yukio.originweapon.item.flame.FlameTorch;
 import dev.yukio.originweapon.item.merlin.MerlinFan;
 import dev.yukio.originweapon.item.avian.AvianWeapon;
 import dev.yukio.originweapon.item.giant.GiantWeapon;
@@ -66,6 +67,7 @@ public final class OriginWeapon extends JavaPlugin {
         registry.register(new MerlinFan(this));
         registry.register(new BeeStaff(this));
         registry.register(new DragonEye(this));
+        registry.register(new FlameTorch(this));
         // ─────────────────────────────────────────────────────
         registry.loadAll();
 

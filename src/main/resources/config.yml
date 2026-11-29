@@ -7,7 +7,7 @@
 # ─────────────────────────────────────────────────────────────
 
 # Версия структуры конфига. Не меняйте вручную.
-config-version: 8
+config-version: 9
 
 # Включить отладочные сообщения в консоль
 debug: false
@@ -1379,3 +1379,744 @@ items:
           source: PLAYER
           volume: 0.6
           pitch: 1.4
+
+  # ── Лук Эльфа (колчан) ───────────────────────────────────────
+  # Работает, пока лежит в инвентаре. При выстреле из лука/арбалета с шансом стрела
+  # становится особой (огненная / ледяная / ветряная), после чего колчан уходит в КД.
+  # Эффекты при попадании — только если урон по цели разрешён (PvP / регионы).
+  sabrewing_bow:
+    enabled: true
+    permission: ""
+    name: "<#7fd17a>Лук Эльфа"
+    lore:
+      - "<gray>В инвентаре — шанс выпустить <white>особую стрелу</white>."
+      - "<dark_gray>Огонь, лёд или ветер"
+    material: BOW
+    itemsadder:
+      ids:
+        - "sabrewing_bow"
+      give-id: ""
+      override-name-lore: false
+
+    # КД колчана после особой стрелы (тиков, 200 = 10 сек)
+    cooldown-ticks: 200
+    # Показывать КД на самом предмете. ВНИМАНИЕ: если этот предмет — сам лук,
+    # из которого стреляют, ванильный КД не даст стрелять из него до конца КД — тогда false
+    cooldown-on-item: true
+    # Сообщение в action bar при особой стреле (<time> — КД в секундах). "" — не показывать
+    cooldown-message: ""
+    # Как часто рисовать след стрелы (тиков)
+    trail-interval-ticks: 1
+
+    # Типы стрел. chance — шанс для каждого типа (сумма — общий шанс особой стрелы)
+    arrows:
+      fire:
+        enabled: true
+        chance: 0.15
+        # Доп. урон стрелы
+        extra-damage: 0.0
+        # Поджог при попадании (тиков, 100 = 5 сек)
+        fire-ticks: 100
+        effects: []
+        trail-particles:
+          - type: FLAME
+            count: 2
+            offset-x: 0.03
+            offset-y: 0.03
+            offset-z: 0.03
+            speed: 0.01
+        shoot-sounds:
+          - key: "minecraft:item.firecharge.use"
+            source: PLAYER
+            volume: 0.8
+            pitch: 1.2
+        hit-particles:
+          - type: FLAME
+            count: 25
+            offset-x: 0.3
+            offset-y: 0.4
+            offset-z: 0.3
+            speed: 0.05
+          - type: LAVA
+            count: 4
+            offset-x: 0.2
+            offset-y: 0.2
+            offset-z: 0.2
+            speed: 0.0
+        hit-sounds:
+          - key: "minecraft:block.fire.ambient"
+            source: PLAYER
+            volume: 1.0
+            pitch: 1.2
+      ice:
+        enabled: true
+        chance: 0.10
+        extra-damage: 3.0
+        # Заморозка экрана (тиков) и её сила (139 — иней без урона холодом)
+        freeze-ticks: 80
+        freeze-level: 139
+        effects:
+          - type: SLOWNESS
+            duration-ticks: 80
+            amplifier: 1
+        trail-particles:
+          - type: SNOWFLAKE
+            count: 2
+            offset-x: 0.03
+            offset-y: 0.03
+            offset-z: 0.03
+            speed: 0.0
+          - type: BLOCK
+            block: ICE
+            count: 1
+            offset-x: 0.03
+            offset-y: 0.03
+            offset-z: 0.03
+            speed: 0.0
+        shoot-sounds:
+          - key: "minecraft:block.glass.place"
+            source: PLAYER
+            volume: 0.8
+            pitch: 1.6
+        hit-particles:
+          - type: SNOWFLAKE
+            count: 25
+            offset-x: 0.3
+            offset-y: 0.5
+            offset-z: 0.3
+            speed: 0.05
+          - type: BLOCK
+            block: ICE
+            count: 15
+            offset-x: 0.3
+            offset-y: 0.5
+            offset-z: 0.3
+            speed: 0.1
+        hit-sounds:
+          - key: "minecraft:block.glass.break"
+            source: PLAYER
+            volume: 0.8
+            pitch: 1.3
+          - key: "minecraft:entity.player.hurt_freeze"
+            source: PLAYER
+            volume: 0.8
+            pitch: 1.0
+      wind:
+        enabled: true
+        chance: 0.10
+        extra-damage: 0.0
+        # Отталкивание и подброс цели
+        knockback:
+          horizontal: 0.8
+          vertical: 1.0
+        # Задеть ветром и тех, кто рядом с местом попадания (0 — только цель)
+        radius: 0.0
+        # Плавное падение после подброса
+        effects:
+          - type: SLOW_FALLING
+            duration-ticks: 80
+            amplifier: 0
+        trail-particles:
+          - type: SMALL_GUST
+            count: 1
+            offset-x: 0.0
+            offset-y: 0.0
+            offset-z: 0.0
+            speed: 0.0
+          - type: CLOUD
+            count: 1
+            offset-x: 0.05
+            offset-y: 0.05
+            offset-z: 0.05
+            speed: 0.0
+        shoot-sounds:
+          - key: "minecraft:entity.breeze.shoot"
+            source: PLAYER
+            volume: 0.8
+            pitch: 1.2
+        hit-particles:
+          - type: GUST_EMITTER_SMALL
+            count: 1
+            offset-x: 0.0
+            offset-y: 0.0
+            offset-z: 0.0
+            speed: 0.0
+          - type: CLOUD
+            count: 15
+            offset-x: 0.4
+            offset-y: 0.2
+            offset-z: 0.4
+            speed: 0.05
+        hit-sounds:
+          - key: "minecraft:entity.wind_charge.wind_burst"
+            source: PLAYER
+            volume: 1.0
+            pitch: 1.0
+
+  # ── Щит Ящера ────────────────────────────────────────────────
+  # Пока игрок блокирует этим щитом: вокруг зыбучие пески (периодический урон и
+  # замедление), сам игрок не отталкивается ничем. Удар щитом (с КД) — рывок к цели
+  # и второй, усиленный удар с отталкиванием.
+  reptile_shield:
+    enabled: true
+    permission: ""
+    name: "<#c2a35a>Щит Ящера"
+    lore:
+      - "<gray>Блок — <white>зыбучие пески</white> вокруг."
+      - "<gray>Удар щитом — <white>рывок</white> и второй удар."
+    material: SHIELD
+    itemsadder:
+      ids:
+        - "reptile_shield"
+      give-id: ""
+      override-name-lore: false
+
+    quicksand:
+      enabled: true
+      # Нельзя оттолкнуть, пока блокирует (удары, заряды ветра, взрывы)
+      knockback-immunity: true
+      radius: 3.5
+      height: 2.0
+      # Урон и его период (тиков)
+      damage: 1.0
+      damage-interval-ticks: 20
+      respect-protection: true
+      # Эффекты попавшим в пески
+      effects:
+        - type: SLOWNESS
+          duration-ticks: 40
+          amplifier: 2
+      particle-interval-ticks: 4
+      zone-particles:
+        - type: FALLING_DUST
+          block: SAND
+          count: 25
+          offset-x: 2.0
+          offset-y: 0.1
+          offset-z: 2.0
+          speed: 0.0
+        - type: BLOCK
+          block: SAND
+          shape: RING
+          count: 18
+          speed: 0.05
+      sound-interval-ticks: 20
+      zone-sounds:
+        - key: "minecraft:block.sand.step"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.7
+      victim-particles:
+        - type: BLOCK
+          block: SAND
+          count: 12
+          offset-x: 0.3
+          offset-y: 0.4
+          offset-z: 0.3
+          speed: 0.0
+
+    bash:
+      enabled: true
+      # КД рывка (тиков, 160 = 8 сек)
+      cooldown-ticks: 160
+      cooldown-on-item: true
+      cooldown-message: ""
+      # Минимальная сила замаха (0-1)
+      min-attack-charge: 0.0
+      # Скорость рывка и его максимальная длительность (тиков)
+      dash-speed: 1.2
+      dash-max-ticks: 10
+      # С какого расстояния бьёт второй раз
+      hit-distance: 2.0
+      # Урон второго удара
+      damage: 4.0
+      # Отталкивание цели вторым ударом
+      knockback:
+        horizontal: 1.5
+        vertical: 0.4
+      dash-particles:
+        - type: CLOUD
+          count: 3
+          offset-x: 0.2
+          offset-y: 0.3
+          offset-z: 0.2
+          speed: 0.02
+      dash-sounds:
+        - key: "minecraft:entity.breeze.wind_burst"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.2
+      hit-particles:
+        - type: CRIT
+          count: 20
+          offset-x: 0.3
+          offset-y: 0.4
+          offset-z: 0.3
+          speed: 0.3
+        - type: SWEEP_ATTACK
+          count: 1
+          offset-x: 0.0
+          offset-y: 0.0
+          offset-z: 0.0
+          speed: 0.0
+      hit-sounds:
+        - key: "minecraft:item.shield.block"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.8
+        - key: "minecraft:entity.player.attack.knockback"
+          source: PLAYER
+          volume: 1.0
+          pitch: 1.0
+
+  # ── Ведро Коровы ─────────────────────────────────────────────
+  # ПКМ — игрок обливается молоком: снимаются негативные эффекты и новые не
+  # накладываются; культуры вокруг понемногу растут; стоящих рядом периодически
+  # обрызгивает молоком (замедление, слабость).
+  cow_weapon:
+    enabled: true
+    permission: ""
+    name: "<#f2f2f2>Ведро Коровы"
+    lore:
+      - "<gray>ПКМ — <white>облиться молоком</white>."
+      - "<dark_gray>Очищает от эффектов и растит урожай"
+    material: MILK_BUCKET
+    itemsadder:
+      ids:
+        - "cow_weapon"
+      give-id: ""
+      override-name-lore: false
+
+    ability:
+      main-hand: true
+      off-hand: true
+      # 600 тиков = 30 сек
+      cooldown-ticks: 600
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+
+    milk:
+      # Время действия (тиков, 200 = 10 сек)
+      duration-ticks: 200
+      # Снять негативные эффекты при обливании
+      cleanse-on-start: true
+      # Не давать накладывать негативные эффекты во время действия
+      block-negative-effects: true
+      # Доп. эффекты владельцу при обливании
+      self-effects: []
+      particle-interval-ticks: 4
+      particles:
+        - type: DUST
+          color: "#ffffff"
+          size: 1.2
+          count: 8
+          offset-x: 0.3
+          offset-y: 0.6
+          offset-z: 0.3
+          speed: 0.0
+        - type: ITEM
+          item: MILK_BUCKET
+          count: 2
+          offset-x: 0.3
+          offset-y: 0.5
+          offset-z: 0.3
+          speed: 0.02
+      start-particles:
+        - type: POOF
+          count: 20
+          offset-x: 0.4
+          offset-y: 0.6
+          offset-z: 0.4
+          speed: 0.03
+        - type: CLOUD
+          count: 15
+          offset-x: 0.4
+          offset-y: 0.6
+          offset-z: 0.4
+          speed: 0.02
+      start-sounds:
+        - key: "minecraft:item.bucket.empty"
+          source: PLAYER
+          volume: 1.0
+          pitch: 1.0
+        - key: "minecraft:entity.generic.splash"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.2
+      # Action bar с оставшимся временем, <time> — секунды. "" — не показывать
+      actionbar: "<white>Молоко: <gray><time></gray> сек."
+
+    # Рост культур вокруг
+    crops:
+      enabled: true
+      # Радиус (блоков) вокруг игрока
+      radius: 4
+      # Как часто (тиков)
+      interval-ticks: 40
+      # Шанс для каждой культуры вырасти на growth-step стадий за раз
+      chance: 0.35
+      growth-step: 1
+      # Кроме обычных культур (пшеница, морковь, картофель, свёкла, ростки тыквы/арбуза ...)
+      extra-blocks:
+        - NETHER_WART
+        - SWEET_BERRY_BUSH
+        - COCOA
+      particles:
+        - type: HAPPY_VILLAGER
+          count: 4
+          offset-x: 0.3
+          offset-y: 0.3
+          offset-z: 0.3
+          speed: 0.0
+
+    # Обрызгивание стоящих рядом
+    splash:
+      enabled: true
+      radius: 3.0
+      # Как часто (тиков)
+      interval-ticks: 20
+      respect-protection: true
+      effects:
+        - type: SLOWNESS
+          duration-ticks: 60
+          amplifier: 1
+        - type: WEAKNESS
+          duration-ticks: 60
+          amplifier: 0
+      particles:
+        - type: DUST
+          color: "#ffffff"
+          size: 1.0
+          count: 10
+          offset-x: 0.3
+          offset-y: 0.5
+          offset-z: 0.3
+          speed: 0.0
+        - type: POOF
+          count: 4
+          offset-x: 0.2
+          offset-y: 0.3
+          offset-z: 0.2
+          speed: 0.02
+      sounds:
+        - key: "minecraft:entity.generic.splash"
+          source: PLAYER
+          volume: 0.6
+          pitch: 1.4
+
+  # ── Небесный фейерверк ───────────────────────────────────────
+  # ПКМ — подготовка (дым), затем взлёт вверх как на ракете со следом дыма.
+  # На месте старта остаётся горящий след: наступившие получают ожог.
+  elytra_weapon:
+    enabled: true
+    permission: ""
+    name: "<#ffb347>Небесный фейерверк"
+    lore:
+      - "<gray>ПКМ — <white>взлёт</white> как на ракете."
+      - "<dark_gray>Оставляет горящий след"
+    material: FIREWORK_ROCKET
+    itemsadder:
+      ids:
+        - "elytra_weapon"
+      give-id: ""
+      override-name-lore: false
+
+    ability:
+      main-hand: true
+      off-hand: true
+      # 400 тиков = 20 сек
+      cooldown-ticks: 400
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+
+    prepare:
+      # Время подготовки (тиков, 60 = 3 сек)
+      duration-ticks: 60
+      particle-interval-ticks: 2
+      particles:
+        - type: CAMPFIRE_COSY_SMOKE
+          count: 3
+          offset-x: 0.4
+          offset-y: 0.05
+          offset-z: 0.4
+          speed: 0.02
+        - type: SMOKE
+          shape: RING
+          count: 12
+          radius: 0.7
+          speed: 0.03
+      start-sounds:
+        - key: "minecraft:entity.tnt.primed"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.2
+      sound-interval-ticks: 20
+      loop-sounds:
+        - key: "minecraft:block.fire.extinguish"
+          source: PLAYER
+          volume: 0.5
+          pitch: 1.5
+
+    launch:
+      # На сколько блоков подбрасывает
+      height: 20.0
+      # Сколько тиков за игроком тянется след
+      trail-ticks: 30
+      trail-particles:
+        - type: CAMPFIRE_SIGNAL_SMOKE
+          count: 2
+          offset-x: 0.1
+          offset-y: 0.1
+          offset-z: 0.1
+          speed: 0.01
+        - type: FIREWORK
+          count: 3
+          offset-x: 0.1
+          offset-y: 0.1
+          offset-z: 0.1
+          speed: 0.05
+        - type: FLAME
+          count: 2
+          offset-x: 0.1
+          offset-y: 0.0
+          offset-z: 0.1
+          speed: 0.02
+      sounds:
+        - key: "minecraft:entity.firework_rocket.launch"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.8
+        - key: "minecraft:entity.firework_rocket.blast"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.0
+      # Сколько тиков после взлёта первый урон от падения отменяется (0 — не отменять)
+      fall-protection-ticks: 400
+
+    # Горящий след на месте старта
+    burn-trail:
+      enabled: true
+      # Сколько горит (тиков, 100 = 5 сек)
+      duration-ticks: 100
+      radius: 1.5
+      height: 1.5
+      # Как часто обжигать стоящих (тиков)
+      check-interval-ticks: 5
+      # Поджог (тиков) и урон ожога
+      fire-ticks: 60
+      damage: 1.0
+      respect-protection: true
+      particles:
+        - type: FLAME
+          count: 10
+          offset-x: 0.8
+          offset-y: 0.1
+          offset-z: 0.8
+          speed: 0.01
+        - type: LAVA
+          count: 1
+          offset-x: 0.6
+          offset-y: 0.1
+          offset-z: 0.6
+          speed: 0.0
+        - type: SMOKE
+          count: 4
+          offset-x: 0.6
+          offset-y: 0.2
+          offset-z: 0.6
+          speed: 0.01
+      sound-interval-ticks: 20
+      sounds:
+        - key: "minecraft:block.fire.ambient"
+          source: PLAYER
+          volume: 1.0
+          pitch: 1.0
+
+  # ── Посох Крови ──────────────────────────────────────────────
+  # ПКМ — кровавый вихрь в точке взгляда: стягивает к центру существ (даже в воздухе)
+  # и ранит. В конце — кровавый взрыв и метка крови (слабость); волки бегут бить
+  # помеченных. Всё — от имени владельца, с учётом защиты регионов.
+  vampire_weapon:
+    enabled: true
+    permission: ""
+    name: "<#b3001b>Посох Крови"
+    lore:
+      - "<gray>ПКМ — <white>кровавый вихрь</white>."
+      - "<dark_gray>Метит жертв для кровавых волков"
+    material: BLAZE_ROD
+    itemsadder:
+      ids:
+        - "vampire_weapon"
+      give-id: ""
+      override-name-lore: false
+
+    ability:
+      main-hand: true
+      off-hand: true
+      # 600 тиков = 30 сек
+      cooldown-ticks: 600
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+
+    vortex:
+      # Дальность точки взгляда
+      range: 20
+      # Радиус и высота вихря
+      radius: 6.0
+      height: 4.0
+      # Время действия (тиков, 100 = 5 сек)
+      duration-ticks: 100
+      # Сила притяжения и максимальная скорость
+      pull-strength: 0.12
+      max-pull-speed: 0.6
+      # Урон и его период (тиков)
+      damage: 1.5
+      damage-interval-ticks: 20
+      respect-protection: true
+      # Спираль частиц
+      spiral:
+        arms: 3
+        points: 14
+        twist: 0.6
+        # Скорость вращения (радиан за тик)
+        speed: 0.25
+        particles:
+          - type: DUST
+            color: "#8b0000"
+            size: 1.4
+            count: 1
+            offset-x: 0.0
+            offset-y: 0.0
+            offset-z: 0.0
+            speed: 0.0
+      center-particles:
+        - type: DUST
+          color: "#5c0000"
+          size: 2.0
+          count: 6
+          offset-x: 0.3
+          offset-y: 0.3
+          offset-z: 0.3
+          speed: 0.0
+        - type: DAMAGE_INDICATOR
+          count: 1
+          offset-x: 0.2
+          offset-y: 0.2
+          offset-z: 0.2
+          speed: 0.0
+      victim-particles:
+        - type: BLOCK
+          block: REDSTONE_BLOCK
+          count: 10
+          offset-x: 0.3
+          offset-y: 0.4
+          offset-z: 0.3
+          speed: 0.0
+      start-sounds:
+        - key: "minecraft:entity.evoker.prepare_summon"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.7
+      loop-sound-interval-ticks: 20
+      loop-sounds:
+        - key: "minecraft:entity.warden.heartbeat"
+          source: PLAYER
+          volume: 1.0
+          pitch: 1.0
+
+    explosion:
+      radius: 6.0
+      # Урон кровавого взрыва
+      damage: 6.0
+      particles:
+        - type: DUST
+          color: "#8b0000"
+          size: 2.5
+          count: 60
+          offset-x: 2.0
+          offset-y: 1.0
+          offset-z: 2.0
+          speed: 0.0
+        - type: BLOCK
+          block: REDSTONE_BLOCK
+          count: 50
+          offset-x: 1.5
+          offset-y: 0.8
+          offset-z: 1.5
+          speed: 0.2
+        - type: EXPLOSION
+          count: 2
+          offset-x: 0.5
+          offset-y: 0.3
+          offset-z: 0.5
+          speed: 0.0
+      sounds:
+        - key: "minecraft:entity.generic.explode"
+          source: PLAYER
+          volume: 0.8
+          pitch: 0.7
+        - key: "minecraft:entity.warden.sonic_boom"
+          source: PLAYER
+          volume: 0.6
+          pitch: 1.4
+
+    # Метка крови на задетых взрывом
+    mark:
+      # Длительность (тиков, 200 = 10 сек)
+      duration-ticks: 200
+      effects:
+        - type: WEAKNESS
+          duration-ticks: 200
+          amplifier: 0
+      particle-interval-ticks: 10
+      particles:
+        - type: DUST
+          color: "#b3001b"
+          size: 1.0
+          count: 4
+          offset-x: 0.2
+          offset-y: 0.2
+          offset-z: 0.2
+          speed: 0.0
+
+    # Волки, которые бьют помеченных
+    wolves:
+      enabled: true
+      count: 2
+      # Время жизни (тиков, 200 = 10 сек)
+      lifetime-ticks: 200
+      # Урон укуса (от имени владельца)
+      damage: 4.0
+      hit-distance: 1.8
+      # Не чаще, чем раз в столько тиков
+      hit-cooldown-ticks: 20
+      path-speed: 1.5
+      spawn-particles:
+        - type: DUST
+          color: "#8b0000"
+          size: 1.5
+          count: 20
+          offset-x: 0.3
+          offset-y: 0.3
+          offset-z: 0.3
+          speed: 0.0
+      vanish-particles:
+        - type: SMOKE
+          count: 15
+          offset-x: 0.3
+          offset-y: 0.3
+          offset-z: 0.3
+          speed: 0.02
+      spawn-sounds:
+        - key: "minecraft:entity.wolf.growl"
+          source: HOSTILE
+          volume: 1.0
+          pitch: 0.8
+      hit-sounds:
+        - key: "minecraft:entity.wolf.hurt"
+          source: HOSTILE
+          volume: 0.6
+          pitch: 0.7

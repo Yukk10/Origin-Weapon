@@ -31,7 +31,10 @@ public final class ConfigUpdater {
     private static final Map<Integer, List<String>> OBSOLETE_KEYS = Map.of(
             4, List.of(
                     "items.witch_book.transform.fly-speed",
-                    "items.witch_book.transform.force-flight"));
+                    "items.witch_book.transform.force-flight"),
+            // кольцо ауры Факела пламени заменено огнём на теле (aura.body-particles)
+            10, List.of(
+                    "items.flame_weapon.aura.particles"));
 
     private ConfigUpdater() {
     }

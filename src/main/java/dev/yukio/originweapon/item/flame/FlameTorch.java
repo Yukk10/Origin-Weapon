@@ -6,6 +6,7 @@ import dev.yukio.originweapon.effect.PotionSpec;
 import dev.yukio.originweapon.effect.SoundEffect;
 import dev.yukio.originweapon.item.AbilityItem;
 import dev.yukio.originweapon.util.Targets;
+import net.kyori.adventure.util.TriState;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -20,6 +21,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -39,7 +41,8 @@ import java.util.UUID;
  * ПКМ — бросок огненной бомбы по взгляду. При попадании: взрыв (частицы, блоки не
  * ломаются), осколки ранят всех рядом, на земле остаётся огненное поле (частицы, без
  * настоящего огня), которое поджигает стоящих в нём. При броске владельца окружает
- * огненная аура: подошедших близко или ударивших его отталкивает и поджигает.
+ * огненная аура на самом теле (визуальный огонь и частицы): подошедших близко или
+ * ударивших его отталкивает и поджигает.
  * Урон/поджог — только там, где PvP / урон мобам разрешён.
  */
 public final class FlameTorch extends AbilityItem {
@@ -73,6 +76,7 @@ public final class FlameTorch extends AbilityItem {
     }
 
     private final NamespacedKey bombKey;
+    private final NamespacedKey visualFireKey;
     private final Map<UUID, BukkitTask> bombTrails = new HashMap<>();
     private final List<FireField> fields = new ArrayList<>();
     private final Map<UUID, Aura> auras = new HashMap<>();
@@ -117,14 +121,16 @@ public final class FlameTorch extends AbilityItem {
     private int auraFireTicks;
     private int auraPushCooldown;
     private List<PotionSpec> auraSelfEffects = List.of();
+    private boolean auraVisualFire;
     private int auraParticleInterval;
-    private List<ParticleEffect> auraParticles = List.of();
+    private List<ParticleEffect> auraBodyParticles = List.of();
     private List<SoundEffect> auraStartSounds = List.of();
     private List<SoundEffect> auraPushSounds = List.of();
 
     public FlameTorch(OriginWeapon plugin) {
         super(plugin, ID);
         this.bombKey = new NamespacedKey(plugin, "flame_bomb");
+        this.visualFireKey = new NamespacedKey(plugin, "flame_aura_visual_fire");
     }
 
     @Override
@@ -166,8 +172,9 @@ public final class FlameTorch extends AbilityItem {
         auraFireTicks = Math.max(0, section.getInt("aura.fire-ticks", 60));
         auraPushCooldown = Math.max(1, section.getInt("aura.push-cooldown-ticks", 10));
         auraSelfEffects = readEffects(section, "aura.self-effects");
+        auraVisualFire = section.getBoolean("aura.visual-fire", true);
         auraParticleInterval = Math.max(1, section.getInt("aura.particle-interval-ticks", 2));
-        auraParticles = readParticles(section, "aura.particles");
+        auraBodyParticles = readParticles(section, "aura.body-particles");
         auraStartSounds = readSounds(section, "aura.start-sounds");
         auraPushSounds = readSounds(section, "aura.push-sounds");
     }
@@ -311,6 +318,11 @@ public final class FlameTorch extends AbilityItem {
         }
         Aura aura = new Aura(owner, Bukkit.getCurrentTick() + auraDuration);
         auras.put(owner.getUniqueId(), aura);
+        if (auraVisualFire) {
+            // огонь на самом теле игрока (без урона); метка в PDC — снять после краша
+            owner.setVisualFire(TriState.TRUE);
+            owner.getPersistentDataContainer().set(visualFireKey, PersistentDataType.BYTE, (byte) 1);
+        }
         PotionSpec.applyAll(auraSelfEffects, owner);
         SoundEffect.playAll(auraStartSounds, owner.getLocation());
         aura.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tickAura(aura), 0L, 1L);
@@ -325,9 +337,8 @@ public final class FlameTorch extends AbilityItem {
         int age = aura.age++;
         Location center = owner.getLocation();
         if (age % auraParticleInterval == 0) {
-            for (ParticleEffect effect : auraParticles) {
-                effect.ring(center.clone().add(0, 0.1, 0), auraRadius);
-            }
+            // огонь и дым на теле владельца
+            ParticleEffect.playAll(auraBodyParticles, center.clone().add(0, owner.getHeight() / 2, 0));
         }
         if (age % auraCheckInterval != 0) {
             return;
@@ -387,6 +398,22 @@ public final class FlameTorch extends AbilityItem {
             aura.task.cancel();
         }
         auras.remove(aura.owner.getUniqueId(), aura);
+        clearVisualFire(aura.owner);
+    }
+
+    private void clearVisualFire(Player player) {
+        if (player.getPersistentDataContainer().has(visualFireKey)) {
+            player.setVisualFire(TriState.NOT_SET);
+            player.getPersistentDataContainer().remove(visualFireKey);
+        }
+    }
+
+    /** Визуальный огонь остался после краша — снять при входе. */
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        if (!auras.containsKey(event.getPlayer().getUniqueId())) {
+            clearVisualFire(event.getPlayer());
+        }
     }
 
     private void stopAura(UUID owner) {

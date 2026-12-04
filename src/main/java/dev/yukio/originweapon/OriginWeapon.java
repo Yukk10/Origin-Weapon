@@ -10,6 +10,7 @@ import dev.yukio.originweapon.item.ItemRegistry;
 import dev.yukio.originweapon.item.arachnid.SpiderWeapon;
 import dev.yukio.originweapon.item.bee.BeeStaff;
 import dev.yukio.originweapon.item.cow.CowBucket;
+import dev.yukio.originweapon.item.creaking.CreakingScythe;
 import dev.yukio.originweapon.item.elf.ElfQuiver;
 import dev.yukio.originweapon.item.elytra.SkyFirework;
 import dev.yukio.originweapon.item.ender.DragonEye;
@@ -78,6 +79,7 @@ public final class OriginWeapon extends JavaPlugin {
         registry.register(new CowBucket(this));
         registry.register(new SkyFirework(this));
         registry.register(new BloodStaff(this));
+        registry.register(new CreakingScythe(this));
         // ─────────────────────────────────────────────────────
         registry.loadAll();
 

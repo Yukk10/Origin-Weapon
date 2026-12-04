@@ -7,7 +7,7 @@
 # ─────────────────────────────────────────────────────────────
 
 # Версия структуры конфига. Не меняйте вручную.
-config-version: 10
+config-version: 11
 
 # Включить отладочные сообщения в консоль
 debug: false
@@ -2133,3 +2133,162 @@ items:
           source: HOSTILE
           volume: 0.6
           pitch: 0.7
+
+  # ── Коса Скрипуна ────────────────────────────────────────────
+  # ПКМ: ударные волны косы с интервалом в сторону взгляда (конусом); рядом
+  # появляются скрипуны и бьют случайные цели вокруг; всех в радиусе опутывают
+  # корни и держат на месте до конца таймера. Всё — с учётом защиты регионов.
+  creaking_scythe:
+    enabled: true
+    permission: ""
+    name: "<#c9b79c>Коса Скрипуна"
+    lore:
+      - "<gray>ПКМ — <white>волны косы</white>, корни и скрипуны."
+      - "<dark_gray>Корни держат всех вокруг"
+    material: NETHERITE_HOE
+    itemsadder:
+      ids:
+        - "creaking_scythe"
+      give-id: ""
+      override-name-lore: false
+
+    ability:
+      main-hand: true
+      off-hand: true
+      # 600 тиков = 30 сек
+      cooldown-ticks: 600
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+
+    # Ударные волны косы в сторону взгляда
+    waves:
+      # Сколько волн и с каким интервалом (тиков)
+      count: 4
+      interval-ticks: 10
+      # Дальность и ширина конуса (градусы)
+      range: 7.0
+      angle-degrees: 40
+      # Урон каждой волны
+      damage: 3.0
+      respect-protection: true
+      # Плотность дуги частиц (меньше — гуще)
+      particle-spacing: 0.7
+      particles:
+        - type: SWEEP_ATTACK
+          count: 1
+          offset-x: 0.0
+          offset-y: 0.0
+          offset-z: 0.0
+          speed: 0.0
+        - type: BLOCK
+          block: PALE_OAK_LOG
+          count: 2
+          offset-x: 0.1
+          offset-y: 0.1
+          offset-z: 0.1
+          speed: 0.0
+      hit-particles:
+        - type: BLOCK
+          block: RESIN_BLOCK
+          count: 12
+          offset-x: 0.3
+          offset-y: 0.4
+          offset-z: 0.3
+          speed: 0.1
+      sounds:
+        - key: "minecraft:entity.player.attack.sweep"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.7
+        - key: "minecraft:entity.creaking.attack"
+          source: PLAYER
+          volume: 0.8
+          pitch: 1.0
+
+    # Призванные скрипуны (ими управляет плагин — ванильные замирают под взглядом)
+    creakings:
+      enabled: true
+      count: 2
+      # Время жизни (тиков, 200 = 10 сек)
+      lifetime-ticks: 200
+      # Радиус поиска целей вокруг владельца
+      search-radius: 10.0
+      # Скорость (блоков за тик)
+      speed: 0.3
+      # Урон удара (от имени владельца)
+      damage: 4.0
+      hit-distance: 2.0
+      # Не чаще, чем раз в столько тиков
+      hit-cooldown-ticks: 20
+      spawn-particles:
+        - type: BLOCK
+          block: PALE_OAK_LOG
+          count: 30
+          offset-x: 0.4
+          offset-y: 1.0
+          offset-z: 0.4
+          speed: 0.1
+        - type: PALE_OAK_LEAVES
+          count: 10
+          offset-x: 0.5
+          offset-y: 1.0
+          offset-z: 0.5
+          speed: 0.0
+      vanish-particles:
+        - type: BLOCK
+          block: RESIN_BLOCK
+          count: 25
+          offset-x: 0.4
+          offset-y: 1.0
+          offset-z: 0.4
+          speed: 0.1
+      spawn-sounds:
+        - key: "minecraft:entity.creaking.activate"
+          source: HOSTILE
+          volume: 1.0
+          pitch: 1.0
+      hit-sounds:
+        - key: "minecraft:entity.creaking.attack"
+          source: HOSTILE
+          volume: 1.0
+          pitch: 0.9
+
+    # Корни: держат всех в радиусе на месте
+    roots:
+      enabled: true
+      # Радиус захвата вокруг владельца
+      radius: 5.0
+      # Сколько держат (тиков, 60 = 3 сек)
+      duration-ticks: 60
+      # Насколько можно сдвинуться, прежде чем корни вернут на место
+      hold-distance: 0.3
+      # Доп. эффекты опутанным
+      effects:
+        - type: SLOWNESS
+          duration-ticks: 60
+          amplifier: 4
+      particle-interval-ticks: 4
+      particles:
+        - type: BLOCK
+          block: PALE_OAK_LOG
+          shape: RING
+          count: 10
+          radius: 0.5
+          speed: 0.05
+        - type: BLOCK
+          block: RESIN_BLOCK
+          count: 4
+          offset-x: 0.3
+          offset-y: 0.2
+          offset-z: 0.3
+          speed: 0.0
+      sounds:
+        - key: "minecraft:block.creaking_heart.hurt"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.8
+        - key: "minecraft:block.resin.place"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.8

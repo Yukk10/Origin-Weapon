@@ -8,6 +8,14 @@ import dev.yukio.originweapon.hook.CosmeticsHook;
 import dev.yukio.originweapon.hook.ItemsAdderHook;
 import dev.yukio.originweapon.item.ItemRegistry;
 import dev.yukio.originweapon.item.arachnid.SpiderWeapon;
+import dev.yukio.originweapon.item.artifact.BlastFungus;
+import dev.yukio.originweapon.item.artifact.CorruptedBeacon;
+import dev.yukio.originweapon.item.artifact.DeathCap;
+import dev.yukio.originweapon.item.artifact.MagicMirror;
+import dev.yukio.originweapon.item.artifact.MelonGun;
+import dev.yukio.originweapon.item.artifact.RegenTotem;
+import dev.yukio.originweapon.item.artifact.SculkHorn;
+import dev.yukio.originweapon.item.artifact.WeakeningGong;
 import dev.yukio.originweapon.item.bee.BeeStaff;
 import dev.yukio.originweapon.item.cow.CowBucket;
 import dev.yukio.originweapon.item.creaking.CreakingScythe;
@@ -80,6 +88,14 @@ public final class OriginWeapon extends JavaPlugin {
         registry.register(new SkyFirework(this));
         registry.register(new BloodStaff(this));
         registry.register(new CreakingScythe(this));
+        registry.register(new BlastFungus(this));
+        registry.register(new CorruptedBeacon(this));
+        registry.register(new DeathCap(this));
+        registry.register(new WeakeningGong(this));
+        registry.register(new MagicMirror(this));
+        registry.register(new MelonGun(this));
+        registry.register(new SculkHorn(this));
+        registry.register(new RegenTotem(this));
         // ─────────────────────────────────────────────────────
         registry.loadAll();
 

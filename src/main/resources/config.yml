@@ -7,7 +7,7 @@
 # ─────────────────────────────────────────────────────────────
 
 # Версия структуры конфига. Не меняйте вручную.
-config-version: 12
+config-version: 13
 
 # Включить отладочные сообщения в консоль
 debug: false
@@ -2742,7 +2742,10 @@ items:
           pitch: 1.4
 
   # ── Арбузная пушка ───────────────────────────────────────────
-  # ПКМ — выстрел арбузным ломтиком по взгляду (нужен заряд — ломтик в инвентаре).
+  # ПКМ — выстрел по взгляду. Заряды (берётся первый найденный, как стрелы в ванилле:
+  # вторая рука → основная → хотбар слева направо → остальной инвентарь):
+  #   ломтик арбуза — урон по цели (секции ammo / shot);
+  #   блок арбуза   — летит арбуз и взрывается по области (секция melon-ammo).
   # Без заряда — дым и звук поломки, КД не тратится. Снаряд летит по дуге и
   # пропадает, если улетел слишком далеко.
   melon_gun:
@@ -2751,7 +2754,7 @@ items:
     name: "<#5fbf4a>Арбузная пушка"
     lore:
       - "<gray>ПКМ — выстрел <white>арбузом</white>."
-      - "<dark_gray>Заряд — ломтик арбуза"
+      - "<dark_gray>Заряд — ломтик или блок арбуза"
     material: CROSSBOW
     itemsadder:
       ids:
@@ -2837,6 +2840,81 @@ items:
           source: PLAYER
           volume: 1.0
           pitch: 1.0
+
+    # Второй тип заряда — блок арбуза: летит арбуз и взрывается по области
+    melon-ammo:
+      enabled: true
+      # Предмет-заряд и сколько тратит за выстрел
+      item: MELON
+      per-shot: 1
+      # Как выглядит снаряд и размер крупной модели поверх него (0 — без модели)
+      projectile-item: MELON
+      display-scale: 0.9
+      # Скорость и время полёта
+      speed: 1.4
+      max-flight-ticks: 50
+      # Урон при прямом попадании (сверх взрыва; 0 — только взрыв)
+      direct-damage: 0.0
+      trail-particles:
+        - type: BLOCK
+          block: MELON
+          count: 2
+          offset-x: 0.15
+          offset-y: 0.15
+          offset-z: 0.15
+          speed: 0.0
+      sounds:
+        - key: "minecraft:entity.snowball.throw"
+          source: PLAYER
+          volume: 1.0
+          pitch: 0.5
+        - key: "minecraft:block.piston.extend"
+          source: PLAYER
+          volume: 0.7
+          pitch: 1.0
+      explosion:
+        # Радиус и урон взрыва (блоки не ломаются)
+        radius: 3.0
+        damage: 6.0
+        particles:
+          - type: EXPLOSION
+            count: 1
+            offset-x: 0.0
+            offset-y: 0.0
+            offset-z: 0.0
+            speed: 0.0
+          - type: BLOCK
+            block: MELON
+            count: 60
+            offset-x: 0.8
+            offset-y: 0.5
+            offset-z: 0.8
+            speed: 0.3
+          - type: DUST
+            color: "#e0475a"
+            size: 1.6
+            count: 30
+            offset-x: 1.0
+            offset-y: 0.6
+            offset-z: 1.0
+            speed: 0.0
+          - type: DUST
+            color: "#5fbf4a"
+            size: 1.4
+            count: 20
+            offset-x: 1.0
+            offset-y: 0.6
+            offset-z: 1.0
+            speed: 0.0
+        sounds:
+          - key: "minecraft:entity.generic.explode"
+            source: PLAYER
+            volume: 0.8
+            pitch: 1.3
+          - key: "minecraft:block.wood.break"
+            source: PLAYER
+            volume: 1.0
+            pitch: 0.7
 
   # ── Скалковый рог ────────────────────────────────────────────
   # ПКМ — гудок рога: игроки в радиусе получают тьму и звуковой удар варда (урон).

@@ -4,6 +4,7 @@ import dev.yukio.originweapon.OriginWeapon;
 import dev.yukio.originweapon.effect.ParticleEffect;
 import dev.yukio.originweapon.effect.SoundEffect;
 import dev.yukio.originweapon.item.AbilityItem;
+import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -11,14 +12,26 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.block.Crafter;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.CrafterCraftEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /** Одноразовая книга, сохраняющая точное количество очков опыта. */
 public final class ExperienceBook extends AbilityItem {
@@ -27,6 +40,7 @@ public final class ExperienceBook extends AbilityItem {
 
     private final NamespacedKey storedExperienceKey;
     private int experiencePoints;
+    private List<Component> emptyLore = List.of();
     private List<String> filledLore = List.of();
     private Component noSpaceMessage = Component.empty();
     private Feedback stored;
@@ -46,11 +60,59 @@ public final class ExperienceBook extends AbilityItem {
     @Override
     protected void loadAbility(ConfigurationSection section) {
         experiencePoints = configuredPoints(section);
+        emptyLore = renderLore(section.getStringList("lore"), experiencePoints);
         filledLore = section.getStringList("filled-lore");
         noSpaceMessage = MiniMessage.miniMessage().deserialize(section.getString("no-space-message", ""));
         stored = readFeedback(section, "store");
         redeemed = readFeedback(section, "redeem");
         failed = readFeedback(section, "failure");
+        if (isEnabled() && overridesItemsAdderDisplay()) {
+            plugin.getServer().getOnlinePlayers().forEach(this::refreshInventoryLore);
+        }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        if (isEnabled() && overridesItemsAdderDisplay()) {
+            refreshInventoryLore(event.getPlayer());
+        }
+    }
+
+    @EventHandler
+    public void onInventoryChange(PlayerInventorySlotChangeEvent event) {
+        if (!isEnabled() || !overridesItemsAdderDisplay() || !needsEmptyLore(event.getNewItemStack())) {
+            return;
+        }
+        Player player = event.getPlayer();
+        int slot = event.getSlot();
+        // Событие вызывается во время рассылки изменений открытого инвентаря.
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && isEnabled() && overridesItemsAdderDisplay()) {
+                refreshSlotLore(player.getInventory(), slot);
+            }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareCraft(PrepareItemCraftEvent event) {
+        if (containsFilledBook(event.getInventory().getMatrix())) {
+            event.getInventory().setResult(null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCraft(CraftItemEvent event) {
+        if (containsFilledBook(event.getInventory().getMatrix())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCrafterCraft(CrafterCraftEvent event) {
+        if (event.getBlock().getState() instanceof Crafter crafter
+                && containsFilledBook(crafter.getInventory().getContents())) {
+            event.setCancelled(true);
+        }
     }
 
     @Override
@@ -59,8 +121,7 @@ public final class ExperienceBook extends AbilityItem {
             return false;
         }
         int current = player.calculateTotalExperiencePoints();
-        int points = stack.getPersistentDataContainer().getOrDefault(storedExperienceKey,
-                PersistentDataType.INTEGER, 0);
+        int points = storedPoints(stack);
         Location at = player.getLocation().add(0, 1, 0);
         if (points > 0) {
             if (stack.getAmount() != 1 || points > Integer.MAX_VALUE - current) {
@@ -79,18 +140,7 @@ public final class ExperienceBook extends AbilityItem {
         }
 
         PlayerInventory inventory = player.getInventory();
-        int spareSlot = -1;
-        if (stack.getAmount() > 1) {
-            spareSlot = inventory.firstEmpty();
-            if (spareSlot == -1) {
-                player.sendActionBar(noSpaceMessage);
-                failed.play(at);
-                return false;
-            }
-        }
-
-        ItemStack book = stack.clone();
-        book.setAmount(1);
+        ItemStack book = stack.asQuantity(1);
         if (!book.editMeta(meta -> {
             meta.setMaxStackSize(1);
             meta.lore(renderLore(filledLore, experiencePoints));
@@ -99,14 +149,80 @@ public final class ExperienceBook extends AbilityItem {
         })) {
             return false;
         }
-        if (spareSlot != -1) {
-            ItemStack remainder = stack.clone();
-            remainder.setAmount(stack.getAmount() - 1);
-            inventory.setItem(spareSlot, remainder);
+        if (stack.getAmount() > 1 && !storeRemainder(inventory, stack, hand)) {
+            player.sendActionBar(noSpaceMessage);
+            failed.play(at);
+            return false;
         }
         inventory.setItem(hand, book);
         player.setExperienceLevelAndProgress(current - experiencePoints);
         stored.play(at);
+        return true;
+    }
+
+    private boolean containsFilledBook(ItemStack[] ingredients) {
+        return Arrays.stream(ingredients)
+                .anyMatch(stack -> stack != null && !stack.isEmpty() && storedPoints(stack) > 0);
+    }
+
+    private int storedPoints(ItemStack stack) {
+        return stack.getPersistentDataContainer().getOrDefault(storedExperienceKey, PersistentDataType.INTEGER, 0);
+    }
+
+    private void refreshInventoryLore(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            refreshSlotLore(inventory, slot);
+        }
+    }
+
+    private boolean needsEmptyLore(ItemStack stack) {
+        if (!matches(stack) || storedPoints(stack) > 0) {
+            return false;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        List<Component> lore = emptyLore.isEmpty() ? null : emptyLore;
+        return meta != null && !Objects.equals(meta.lore(), lore);
+    }
+
+    private void refreshSlotLore(PlayerInventory inventory, int slot) {
+        ItemStack stack = inventory.getItem(slot);
+        if (needsEmptyLore(stack)) {
+            ItemStack updated = stack.clone();
+            if (updated.editMeta(meta -> meta.lore(emptyLore.isEmpty() ? null : emptyLore))) {
+                inventory.setItem(slot, updated);
+            }
+        }
+    }
+
+    /** Сначала проверяем место для всего остатка, затем меняем ячейки. */
+    private static boolean storeRemainder(PlayerInventory inventory, ItemStack stack, EquipmentSlot hand) {
+        ItemStack[] contents = inventory.getStorageContents();
+        int heldSlot = hand == EquipmentSlot.HAND ? inventory.getHeldItemSlot() : -1;
+        int maxSize = Math.min(stack.getMaxStackSize(), inventory.getMaxStackSize());
+        int remaining = stack.getAmount() - 1;
+        Map<Integer, Integer> amounts = new LinkedHashMap<>();
+        for (int slot = 0; slot < contents.length && remaining > 0; slot++) {
+            ItemStack existing = contents[slot];
+            if (slot != heldSlot && existing != null && existing.isSimilar(stack)) {
+                int added = Math.min(remaining, maxSize - existing.getAmount());
+                if (added > 0) {
+                    amounts.put(slot, existing.getAmount() + added);
+                    remaining -= added;
+                }
+            }
+        }
+        for (int slot = 0; slot < contents.length && remaining > 0; slot++) {
+            if (slot != heldSlot && (contents[slot] == null || contents[slot].isEmpty())) {
+                int added = Math.min(remaining, maxSize);
+                amounts.put(slot, added);
+                remaining -= added;
+            }
+        }
+        if (remaining > 0) {
+            return false;
+        }
+        amounts.forEach((slot, amount) -> inventory.setItem(slot, stack.asQuantity(amount)));
         return true;
     }
 

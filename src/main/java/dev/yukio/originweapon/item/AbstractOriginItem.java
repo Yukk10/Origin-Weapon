@@ -103,6 +103,11 @@ public abstract class AbstractOriginItem implements OriginItem {
         loadSettings(section);
     }
 
+    /** Применять оформление из конфига к предмету ItemsAdder. */
+    protected final boolean overridesItemsAdderDisplay() {
+        return overrideItemsAdderDisplay;
+    }
+
     /** items.&lt;id&gt;.permission — если задано, способности работают только у игроков с этим правом. */
     protected boolean hasPermission(Player player) {
         return permission.isEmpty() || player.hasPermission(permission);

@@ -8,6 +8,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
@@ -26,7 +27,6 @@ public final class ExperienceBook extends AbilityItem {
 
     private final NamespacedKey storedExperienceKey;
     private int experiencePoints;
-    private List<Component> emptyLore = List.of();
     private List<String> filledLore = List.of();
     private Component noSpaceMessage = Component.empty();
     private Feedback stored;
@@ -39,21 +39,18 @@ public final class ExperienceBook extends AbilityItem {
     }
 
     @Override
+    protected TagResolver lorePlaceholders(ConfigurationSection section) {
+        return pointsPlaceholder(configuredPoints(section));
+    }
+
+    @Override
     protected void loadAbility(ConfigurationSection section) {
-        experiencePoints = Math.max(1, section.getInt("experience-points", DEFAULT_POINTS));
-        emptyLore = renderLore(section.getStringList("lore"), experiencePoints);
+        experiencePoints = configuredPoints(section);
         filledLore = section.getStringList("filled-lore");
         noSpaceMessage = MiniMessage.miniMessage().deserialize(section.getString("no-space-message", ""));
         stored = readFeedback(section, "store");
         redeemed = readFeedback(section, "redeem");
         failed = readFeedback(section, "failure");
-    }
-
-    @Override
-    public ItemStack createItem() {
-        ItemStack book = super.createItem();
-        book.editMeta(meta -> meta.lore(emptyLore));
-        return book;
     }
 
     @Override
@@ -113,9 +110,18 @@ public final class ExperienceBook extends AbilityItem {
         return true;
     }
 
+    private static int configuredPoints(ConfigurationSection section) {
+        return Math.max(1, section.getInt("experience-points", DEFAULT_POINTS));
+    }
+
+    private static TagResolver pointsPlaceholder(int points) {
+        return Placeholder.unparsed("points", Integer.toString(points));
+    }
+
     private static List<Component> renderLore(List<String> lines, int points) {
+        TagResolver placeholder = pointsPlaceholder(points);
         return lines.stream()
-                .map(line -> MiniMessage.miniMessage().deserialize(line, Placeholder.unparsed("points", Integer.toString(points)))
+                .map(line -> MiniMessage.miniMessage().deserialize(line, placeholder)
                         .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE))
                 .toList();
     }

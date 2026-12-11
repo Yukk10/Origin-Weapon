@@ -8,6 +8,7 @@ import dev.yukio.originweapon.hook.ItemsAdderHook;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
@@ -70,9 +71,10 @@ public abstract class AbstractOriginItem implements OriginItem {
 
         MiniMessage mm = MiniMessage.miniMessage();
         name = noItalic(mm.deserialize(section.getString("name", id)));
+        TagResolver lorePlaceholders = lorePlaceholders(section);
         List<Component> loreLines = new ArrayList<>();
         for (String line : section.getStringList("lore")) {
-            loreLines.add(noItalic(mm.deserialize(line)));
+            loreLines.add(noItalic(mm.deserialize(line, lorePlaceholders)));
         }
         lore = List.copyOf(loreLines);
 
@@ -134,6 +136,11 @@ public abstract class AbstractOriginItem implements OriginItem {
 
     private static String leafOf(String path) {
         return path.substring(path.lastIndexOf('.') + 1);
+    }
+
+    /** Дополнительные подстановки MiniMessage для описания предмета. */
+    protected TagResolver lorePlaceholders(ConfigurationSection section) {
+        return TagResolver.empty();
     }
 
     /** Чтение параметров конкретного предмета. */

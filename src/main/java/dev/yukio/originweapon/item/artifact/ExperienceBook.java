@@ -28,10 +28,13 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 
 /** Одноразовая книга, сохраняющая точное количество очков опыта. */
 public final class ExperienceBook extends AbilityItem {
@@ -39,6 +42,7 @@ public final class ExperienceBook extends AbilityItem {
     private static final int DEFAULT_POINTS = 79_095;
 
     private final NamespacedKey storedExperienceKey;
+    private final Set<UUID> pendingLoreRefreshes = new HashSet<>();
     private int experiencePoints;
     private List<Component> emptyLore = List.of();
     private List<String> filledLore = List.of();
@@ -83,12 +87,16 @@ public final class ExperienceBook extends AbilityItem {
         if (!isEnabled() || !overridesItemsAdderDisplay() || !needsEmptyLore(event.getNewItemStack())) {
             return;
         }
-        Player player = event.getPlayer();
-        int slot = event.getSlot();
-        // Событие вызывается во время рассылки изменений открытого инвентаря.
+        UUID playerId = event.getPlayer().getUniqueId();
+        if (!pendingLoreRefreshes.add(playerId)) {
+            return;
+        }
+        // Индексы события зависят от открытого окна, поэтому проверяем инвентарь целиком.
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (player.isOnline() && isEnabled() && overridesItemsAdderDisplay()) {
-                refreshSlotLore(player.getInventory(), slot);
+            pendingLoreRefreshes.remove(playerId);
+            Player player = plugin.getServer().getPlayer(playerId);
+            if (player != null && isEnabled() && overridesItemsAdderDisplay()) {
+                refreshInventoryLore(player);
             }
         });
     }

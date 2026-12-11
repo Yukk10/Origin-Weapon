@@ -7,7 +7,7 @@
 # ─────────────────────────────────────────────────────────────
 
 # Версия структуры конфига. Не меняйте вручную.
-config-version: 13
+config-version: 14
 
 # Включить отладочные сообщения в консоль
 debug: false
@@ -3094,3 +3094,75 @@ items:
           offset-y: 0.6
           offset-z: 0.4
           speed: 0.3
+
+  # ── Книга опыта ────────────────────────────────────────────
+  # ПКМ сохраняет опыт в одной книге. Второй ПКМ возвращает очки и ломает книгу.
+  experience_book:
+    enabled: true
+    permission: ""
+    name: "<#a7e86d>Книга опыта"
+    material: BOOK
+    itemsadder:
+      ids:
+        - "experience_book"
+      give-id: ""
+      # Название из ItemsAdder можно сохранить, описания обоих состояний задаются ниже.
+      override-name-lore: false
+
+    # 79 095 очков — путь с 0 до 150 уровня. Наполненная книга запоминает эту сумму.
+    experience-points: 79095
+    # MiniMessage: <points> подставляет количество очков.
+    lore:
+      - "<gray>ПКМ — сохранить <green><points></green> очков опыта в книге."
+    filled-lore:
+      - "<gray>В книге <green><points></green> очков опыта."
+      - "<gray>ПКМ — вернуть опыт и сломать книгу."
+    no-space-message: "<red>Освободите ячейку, чтобы отделить наполненную книгу."
+
+    ability:
+      main-hand: true
+      off-hand: true
+      cooldown-ticks: 0
+      cooldown-on-item: false
+      cancel-vanilla-use: true
+
+    feedback:
+      failure:
+        particles:
+          - type: SMOKE
+            count: 16
+            offset-y: 0.25
+        sounds:
+          - key: "minecraft:block.fire.extinguish"
+            source: PLAYER
+            volume: 0.7
+            pitch: 1.0
+      store:
+        particles:
+          - type: ENCHANT
+            count: 30
+            offset-y: 0.4
+        sounds:
+          - key: "minecraft:block.enchantment_table.use"
+            source: PLAYER
+            volume: 0.8
+            pitch: 1.0
+      redeem:
+        particles:
+          - type: ENCHANT
+            count: 30
+            offset-y: 0.4
+          - type: ITEM
+            item: BOOK
+            count: 12
+            offset-y: 0.25
+            speed: 0.1
+        sounds:
+          - key: "minecraft:entity.player.levelup"
+            source: PLAYER
+            volume: 0.8
+            pitch: 1.0
+          - key: "minecraft:entity.item.break"
+            source: PLAYER
+            volume: 0.8
+            pitch: 1.0

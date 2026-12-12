@@ -221,6 +221,9 @@ public final class GhastFlute extends AbilityItem {
     }
 
     private void removeBoost(LivingEntity mob) {
+        if (!(mob instanceof HappyGhast)) {
+            return;
+        }
         AttributeInstance speed = mob.getAttribute(Attribute.FLYING_SPEED);
         if (speed != null) {
             speed.removeModifier(speedKey);

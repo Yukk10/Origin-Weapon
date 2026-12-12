@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -101,19 +102,39 @@ public final class CosmeticsHook {
         return String.join(";", removed);
     }
 
-    /** Вернуть косметику, снятую {@link #strip}. */
-    public static void restore(Player player, String stripped) {
+    /** При повторном скрытии сохраняем исходный предмет и цвет каждого слота. */
+    public static String merge(@Nullable String pending, String stripped) {
+        if (pending == null || pending.isEmpty()) {
+            return stripped;
+        }
+        var slots = new LinkedHashMap<String, String>();
+        for (String entry : (pending + ";" + stripped).split(";")) {
+            if (!entry.isEmpty()) {
+                int eq = entry.indexOf('=');
+                slots.putIfAbsent(eq < 0 ? entry : entry.substring(0, eq), entry);
+            }
+        }
+        return String.join(";", slots.values());
+    }
+
+    /** Возвращает невосстановленные слоты, пустую строку для повтора показа или null при успехе. */
+    public static @Nullable String restore(Player player, String stripped) {
         Object user = user(player);
         if (user == null) {
-            return;
+            return stripped;
         }
-        callReason(user, "showCosmetics");
-        if (stripped == null || stripped.isEmpty() || getCosmeticById == null || equipCosmetic == null) {
-            return;
+        boolean shown = callReason(user, "showCosmetics");
+        if (stripped.isEmpty()) {
+            return shown ? null : "";
         }
+        if (getCosmeticById == null || equipCosmetic == null) {
+            return stripped;
+        }
+        List<String> failed = new ArrayList<>();
         for (String entry : stripped.split(";")) {
             int eq = entry.indexOf('=');
             if (eq < 0) {
+                failed.add(entry);
                 continue;
             }
             String rest = entry.substring(eq + 1);
@@ -125,13 +146,14 @@ public final class CosmeticsHook {
                     color = Color.fromRGB(Integer.parseInt(rest.substring(hash + 1)));
                 }
                 Object cosmetic = getCosmeticById.invoke(null, id);
-                if (cosmetic != null) {
-                    equipCosmetic.invoke(null, user, cosmetic, color);
+                if (cosmetic == null || Boolean.FALSE.equals(equipCosmetic.invoke(null, user, cosmetic, color))) {
+                    failed.add(entry);
                 }
             } catch (ReflectiveOperationException | RuntimeException ignored) {
-                // косметику удалили из конфига HMC — пропускаем
+                failed.add(entry);
             }
         }
+        return shown && failed.isEmpty() ? null : String.join(";", failed);
     }
 
     /** Загружен ли уже пользователь HMC (после входа он грузится не сразу). */
@@ -160,18 +182,18 @@ public final class CosmeticsHook {
 
     /** hideCosmetics / showCosmetics с причиной PLUGIN. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void callReason(Object user, String methodName) {
+    private static boolean callReason(Object user, String methodName) {
         try {
             for (Method method : user.getClass().getMethods()) {
                 if (method.getName().equals(methodName) && method.getParameterCount() == 1
                         && method.getParameterTypes()[0].isEnum()) {
                     Class<? extends Enum> reason = (Class<? extends Enum>) method.getParameterTypes()[0];
-                    method.invoke(user, Enum.valueOf(reason, "PLUGIN"));
-                    return;
+                    return !Boolean.FALSE.equals(method.invoke(user, Enum.valueOf(reason, "PLUGIN")));
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // другая версия API — просто не трогаем косметику
+            // Другая версия API. Оставляем запись для повторной попытки.
         }
+        return false;
     }
 }

@@ -13,7 +13,9 @@ import dev.yukio.originweapon.item.artifact.CorruptedBeacon;
 import dev.yukio.originweapon.item.artifact.DeathCap;
 import dev.yukio.originweapon.item.artifact.ExperienceBook;
 import dev.yukio.originweapon.item.artifact.GhastFlute;
+import dev.yukio.originweapon.item.artifact.EnderFog;
 import dev.yukio.originweapon.item.artifact.MagicMirror;
+import dev.yukio.originweapon.item.artifact.VeilRecovery;
 import dev.yukio.originweapon.item.artifact.MelonGun;
 import dev.yukio.originweapon.item.artifact.RegenTotem;
 import dev.yukio.originweapon.item.artifact.SculkHorn;
@@ -94,12 +96,15 @@ public final class OriginWeapon extends JavaPlugin {
         registry.register(new CorruptedBeacon(this));
         registry.register(new DeathCap(this));
         registry.register(new WeakeningGong(this));
-        registry.register(new MagicMirror(this));
+        VeilRecovery activeVeils = new VeilRecovery(this);
+        getServer().getPluginManager().registerEvents(activeVeils, this);
+        registry.register(new MagicMirror(this, activeVeils));
         registry.register(new MelonGun(this));
         registry.register(new SculkHorn(this));
         registry.register(new RegenTotem(this));
         registry.register(new ExperienceBook(this));
         registry.register(new GhastFlute(this));
+        registry.register(new EnderFog(this, activeVeils));
         // ─────────────────────────────────────────────────────
         registry.loadAll();
 

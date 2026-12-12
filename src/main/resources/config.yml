@@ -7,7 +7,7 @@
 # ─────────────────────────────────────────────────────────────
 
 # Версия структуры конфига. Не меняйте вручную.
-config-version: 15
+config-version: 16
 
 # Включить отладочные сообщения в консоль
 debug: false
@@ -3199,3 +3199,41 @@ items:
         - {key: "minecraft:block.note_block.flute", volume: 1.5, pitch: 1.2}
       boost-sounds:
         - {key: "minecraft:entity.breeze.jump", volume: 0.7, pitch: 1.4}
+
+  ender_tuman:
+    enabled: true
+    permission: ""
+    name: "<#c984ff>Эндер-туман"
+    lore:
+      - "<gray>ПКМ — исчезнуть в дыму и усилить удары."
+    material: FIREWORK_STAR
+    itemsadder:
+      ids: ["ender_tuman"]
+      give-id: ""
+      override-name-lore: false
+    ability:
+      main-hand: true
+      off-hand: true
+      cooldown-ticks: 600
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+    # Прибавка в процентах к каждому прямому удару в невидимости тумана.
+    damage-bonus-percent: 30
+    veil:
+      duration-ticks: 160
+      invisibility: true
+      hide-equipment: true
+      hide-cosmetics: true
+      start-particles:
+        - {type: LARGE_SMOKE, count: 70, offset-x: 0.6, offset-y: 0.6, offset-z: 0.6, speed: 0.12}
+        - {type: PORTAL, count: 35, offset-x: 0.5, offset-y: 0.5, offset-z: 0.5, speed: 0.6}
+      start-sounds:
+        - {key: "minecraft:block.fire.extinguish", volume: 1.0, pitch: 0.8}
+        - {key: "minecraft:entity.enderman.teleport", volume: 0.8, pitch: 1.1}
+      trail-only-moving: true
+      trail-interval-ticks: 3
+      trail-particles:
+        - {type: PORTAL, count: 3, offset-x: 0.2, offset-y: 0.3, offset-z: 0.2, speed: 0.15}
+      end-sounds:
+        - {key: "minecraft:entity.enderman.teleport", volume: 0.5, pitch: 1.4}

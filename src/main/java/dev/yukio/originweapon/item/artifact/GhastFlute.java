@@ -4,6 +4,7 @@ import dev.yukio.originweapon.OriginWeapon;
 import dev.yukio.originweapon.effect.ParticleEffect;
 import dev.yukio.originweapon.effect.SoundEffect;
 import dev.yukio.originweapon.item.AbilityItem;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -16,6 +17,8 @@ import org.bukkit.entity.Ghast;
 import org.bukkit.entity.HappyGhast;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
@@ -37,6 +40,7 @@ public final class GhastFlute extends AbilityItem {
         int left;
         final double amount;
         double previousSpeed;
+        boolean knockedBack;
 
         Boost(int duration, double amount, double speed) {
             left = duration;
@@ -49,12 +53,13 @@ public final class GhastFlute extends AbilityItem {
         void accelerate(Ghast ghast) {
             var velocity = ghast.getVelocity();
             double speed = velocity.length();
-            if (speed > previousSpeed && !ghast.isInsideVehicle()) {
+            if (!knockedBack && speed > previousSpeed && !ghast.isInsideVehicle()) {
                 double extra = (speed - previousSpeed) * amount;
                 ghast.setVelocity(velocity.multiply(1 + extra / speed));
                 speed += extra;
             }
             previousSpeed = speed;
+            knockedBack = false;
         }
     }
 
@@ -171,27 +176,41 @@ public final class GhastFlute extends AbilityItem {
                 AttributeModifier.Operation.ADD_SCALAR, EquipmentSlotGroup.ANY));
     }
 
+    // Paper сообщает об импульсе до изменения скорости. Следующий замер
+    // становится новой базой, в том числе после взрыва или толчка.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onKnockback(EntityKnockbackEvent event) {
+        if (event.getEntity() instanceof Ghast ghast) {
+            Boost boost = boosted.get(ghast);
+            if (boost != null) {
+                boost.knockedBack = true;
+            }
+        }
+    }
+
     private void tick() {
         var iterator = boosted.entrySet().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
             LivingEntity mob = entry.getKey();
             Boost boost = entry.getValue();
-            int left = --boost.left;
-            if (left <= 0 || !mob.isValid() || !isEnabled()) {
+            boolean valid = mob.isValid() && isEnabled();
+            if (valid && mob instanceof Ghast ghast) {
+                // Проверяем движение за последний тик до снятия эффекта.
+                boost.accelerate(ghast);
+            }
+            if (!valid || --boost.left <= 0) {
                 removeBoost(mob);
                 iterator.remove();
             } else {
-                if (mob instanceof Ghast ghast) {
-                    boost.accelerate(ghast);
-                } else {
+                if (mob instanceof HappyGhast) {
                     // За время мелодии водитель может смениться или спешиться.
                     AttributeInstance speed = mob.getAttribute(Attribute.FLYING_SPEED);
                     if (speed != null) {
                         updateSpeed(speed, boost.amount);
                     }
                 }
-                if ((duration - left) % interval == 0) {
+                if ((duration - boost.left) % interval == 0) {
                     ParticleEffect.playAll(notes, mob.getEyeLocation());
                 }
             }

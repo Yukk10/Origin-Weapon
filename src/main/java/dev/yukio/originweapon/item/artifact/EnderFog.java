@@ -10,8 +10,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.potion.PotionEffectType;
 
-
-/** Эндер-туман усиливает прямые удары только во время своей невидимости. */
+/** Первый успешный прямой удар получает бонус и рассеивает туман. */
 public final class EnderFog extends VeilItem {
     public static final String ID = "ender_tuman";
     private double damageMultiplier;
@@ -35,6 +34,19 @@ public final class EnderFog extends VeilItem {
         if (veil != null && Bukkit.getCurrentTick() < veil.endTick
                 && attacker.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
             event.setDamage(event.getDamage() * damageMultiplier);
+        }
+    }
+
+    // Дожидаемся решения защиты регионов и уклонения. Нулевой бонус не отменяет выход из тумана.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHitConfirmed(EntityDamageByEntityEvent event) {
+        Player attacker = MeleeHits.meleeAttacker(event);
+        if (!isEnabled() || attacker == null) {
+            return;
+        }
+        Veil veil = veil(attacker);
+        if (veil != null && event.getFinalDamage() > 0) {
+            stop(veil, true);
         }
     }
 }

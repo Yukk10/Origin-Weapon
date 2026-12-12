@@ -146,7 +146,7 @@ public abstract class VeilItem extends AbilityItem {
         }
     }
 
-    private void stop(Veil veil, boolean effects) {
+    protected final void stop(Veil veil, boolean effects) {
         if (veil.task != null) {
             veil.task.cancel();
         }

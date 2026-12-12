@@ -3172,7 +3172,7 @@ items:
     permission: ""
     name: "<aqua>Флейта гаста"
     lore:
-      - "<gray>ПКМ — ускорить полёт гастов поблизости."
+      - "<gray>ПКМ — ускорить гастов поблизости, даже с земли."
     material: STICK
     itemsadder:
       ids: ["ghast_flute"]
@@ -3206,7 +3206,7 @@ items:
     permission: ""
     name: "<#c984ff>Эндер-туман"
     lore:
-      - "<gray>ПКМ — исчезнуть в дыму и усилить удары."
+      - "<gray>ПКМ — исчезнуть в дыму. Первый успешный удар усилится и рассеет туман."
     material: FIREWORK_STAR
     itemsadder:
       ids: ["ender_tuman"]
@@ -3219,7 +3219,7 @@ items:
       cooldown-on-item: true
       cooldown-message: ""
       cancel-vanilla-use: true
-    # Прибавка в процентах к каждому прямому удару в невидимости тумана.
+    # Прибавка в процентах к первому прямому удару. После нанесения урона туман рассеивается.
     damage-bonus-percent: 30
     veil:
       duration-ticks: 160

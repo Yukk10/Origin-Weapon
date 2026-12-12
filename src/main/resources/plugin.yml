@@ -13,3 +13,4 @@ permissions:
 softdepend:
   - ItemsAdder
   - HMCCosmetics
+  - Origins-Reborn

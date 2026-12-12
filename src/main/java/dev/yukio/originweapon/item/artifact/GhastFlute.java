@@ -31,6 +31,7 @@ import java.util.Map;
 public final class GhastFlute extends AbilityItem {
     public static final String ID = "ghast_flute";
 
+    private static final Key AVIAN_SPEED = Key.key("origins-reborn:avian_ghast_speed");
     private final NamespacedKey speedKey;
     private static final class Boost {
         int left;
@@ -131,9 +132,7 @@ public final class GhastFlute extends AbilityItem {
                 if (speed == null) {
                     continue;
                 }
-                speed.removeModifier(speedKey);
-                speed.addTransientModifier(new AttributeModifier(speedKey, amount,
-                        AttributeModifier.Operation.ADD_SCALAR, EquipmentSlotGroup.ANY));
+                updateSpeed(speed, amount);
             }
             boosted.put(mob, new Boost(duration, amount, mob.getVelocity().length()));
             SoundEffect.playAll(boostSounds, mob.getLocation());
@@ -149,6 +148,29 @@ public final class GhastFlute extends AbilityItem {
         return played;
     }
 
+    // Origins-Reborn умножает скорость только у гаста под управлением авиана.
+    // Компенсируем этот множитель: (1 + 0.20 / 1.30) * 1.30 = 1.50.
+    static double fluteAmount(double bonus, AttributeModifier avian) {
+        if (avian != null && avian.getOperation() == AttributeModifier.Operation.MULTIPLY_SCALAR_1
+                && avian.getAmount() > 0) {
+            return bonus / (1 + avian.getAmount());
+        }
+        return bonus;
+    }
+
+    private void updateSpeed(AttributeInstance speed, double bonus) {
+        double amount = fluteAmount(bonus, speed.getModifier(AVIAN_SPEED));
+        AttributeModifier current = speed.getModifier(speedKey);
+        if (current != null) {
+            if (current.getAmount() == amount) {
+                return;
+            }
+            speed.removeModifier(speedKey);
+        }
+        speed.addTransientModifier(new AttributeModifier(speedKey, amount,
+                AttributeModifier.Operation.ADD_SCALAR, EquipmentSlotGroup.ANY));
+    }
+
     private void tick() {
         var iterator = boosted.entrySet().iterator();
         while (iterator.hasNext()) {
@@ -162,6 +184,12 @@ public final class GhastFlute extends AbilityItem {
             } else {
                 if (mob instanceof Ghast ghast) {
                     boost.accelerate(ghast);
+                } else {
+                    // За время мелодии водитель может смениться или спешиться.
+                    AttributeInstance speed = mob.getAttribute(Attribute.FLYING_SPEED);
+                    if (speed != null) {
+                        updateSpeed(speed, boost.amount);
+                    }
                 }
                 if ((duration - left) % interval == 0) {
                     ParticleEffect.playAll(notes, mob.getEyeLocation());

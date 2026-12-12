@@ -12,6 +12,7 @@ import dev.yukio.originweapon.item.artifact.BlastFungus;
 import dev.yukio.originweapon.item.artifact.CorruptedBeacon;
 import dev.yukio.originweapon.item.artifact.DeathCap;
 import dev.yukio.originweapon.item.artifact.ExperienceBook;
+import dev.yukio.originweapon.item.artifact.GhastFlute;
 import dev.yukio.originweapon.item.artifact.MagicMirror;
 import dev.yukio.originweapon.item.artifact.MelonGun;
 import dev.yukio.originweapon.item.artifact.RegenTotem;
@@ -98,6 +99,7 @@ public final class OriginWeapon extends JavaPlugin {
         registry.register(new SculkHorn(this));
         registry.register(new RegenTotem(this));
         registry.register(new ExperienceBook(this));
+        registry.register(new GhastFlute(this));
         // ─────────────────────────────────────────────────────
         registry.loadAll();
 

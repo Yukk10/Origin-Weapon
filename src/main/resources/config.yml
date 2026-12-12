@@ -7,7 +7,7 @@
 # ─────────────────────────────────────────────────────────────
 
 # Версия структуры конфига. Не меняйте вручную.
-config-version: 14
+config-version: 15
 
 # Включить отладочные сообщения в консоль
 debug: false
@@ -3166,3 +3166,36 @@ items:
             source: PLAYER
             volume: 0.8
             pitch: 1.0
+
+  ghast_flute:
+    enabled: true
+    permission: ""
+    name: "<aqua>Флейта гаста"
+    lore:
+      - "<gray>ПКМ — ускорить полёт гастов поблизости."
+    material: STICK
+    itemsadder:
+      ids: ["ghast_flute"]
+      give-id: ""
+      override-name-lore: false
+    ability:
+      main-hand: true
+      off-hand: true
+      cooldown-ticks: 600
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+    music:
+      radius: 16
+      duration-ticks: 200
+      speed-percent: 20
+      # Дополнительный процент от базовой скорости для владельца origins:avian_ghast.
+      # При бонусе расы +30% и прибавке флейты +20% суммарно +50%.
+      avian-speed-percent: 20
+      interval-ticks: 10
+      particles:
+        - {type: NOTE, count: 4, offset-x: 0.8, offset-y: 0.4, offset-z: 0.8, speed: 0.0}
+      sounds:
+        - {key: "minecraft:block.note_block.flute", volume: 1.5, pitch: 1.2}
+      boost-sounds:
+        - {key: "minecraft:entity.breeze.jump", volume: 0.7, pitch: 1.4}

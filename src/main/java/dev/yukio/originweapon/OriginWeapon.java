@@ -15,6 +15,7 @@ import dev.yukio.originweapon.item.artifact.ExperienceBook;
 import dev.yukio.originweapon.item.artifact.GhastFlute;
 import dev.yukio.originweapon.item.artifact.EnderFog;
 import dev.yukio.originweapon.item.artifact.MagicMirror;
+import dev.yukio.originweapon.item.artifact.VeilRecovery;
 import dev.yukio.originweapon.item.artifact.MelonGun;
 import dev.yukio.originweapon.item.artifact.RegenTotem;
 import dev.yukio.originweapon.item.artifact.SculkHorn;
@@ -43,10 +44,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 
 public final class OriginWeapon extends JavaPlugin {
 
@@ -98,7 +96,8 @@ public final class OriginWeapon extends JavaPlugin {
         registry.register(new CorruptedBeacon(this));
         registry.register(new DeathCap(this));
         registry.register(new WeakeningGong(this));
-        Set<UUID> activeVeils = new HashSet<>();
+        VeilRecovery activeVeils = new VeilRecovery(this);
+        getServer().getPluginManager().registerEvents(activeVeils, this);
         registry.register(new MagicMirror(this, activeVeils));
         registry.register(new MelonGun(this));
         registry.register(new SculkHorn(this));

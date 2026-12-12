@@ -14,8 +14,6 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 
 import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -36,8 +34,8 @@ public final class MagicMirror extends VeilItem {
     private List<ParticleEffect> dodgeParticles = List.of();
     private List<SoundEffect> dodgeSounds = List.of();
 
-    public MagicMirror(OriginWeapon plugin, Set<UUID> active) {
-        super(plugin, ID, active, "mirror_cosmetics");
+    public MagicMirror(OriginWeapon plugin, VeilRecovery recovery) {
+        super(plugin, ID, recovery);
     }
 
     @Override

@@ -3,23 +3,19 @@ package dev.yukio.originweapon.item.artifact;
 import dev.yukio.originweapon.OriginWeapon;
 import dev.yukio.originweapon.effect.ParticleEffect;
 import dev.yukio.originweapon.effect.SoundEffect;
-import dev.yukio.originweapon.hook.CosmeticsHook;
 import dev.yukio.originweapon.item.AbilityItem;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
@@ -28,12 +24,11 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /** Общий цикл невидимости зеркала и тумана. Экипировку скрывает только один предмет за раз. */
 public abstract class VeilItem extends AbilityItem {
-    private final Set<UUID> active;
+    private final VeilRecovery recovery;
     private static final Map<EquipmentSlot, ItemStack> EMPTY = Map.of(
             EquipmentSlot.HAND, ItemStack.empty(),
             EquipmentSlot.OFF_HAND, ItemStack.empty(),
@@ -45,7 +40,7 @@ public abstract class VeilItem extends AbilityItem {
     protected final class Veil {
         final Player player;
         final int endTick;
-        String strippedCosmetics = "";
+        boolean cosmeticsHidden;
         int lastDodge = -1000;
         Location lastTrail;
         boolean appliedInvisibility;
@@ -58,7 +53,6 @@ public abstract class VeilItem extends AbilityItem {
         }
     }
 
-    private final NamespacedKey cosmeticsKey;
     private final Map<UUID, Veil> veils = new HashMap<>();
 
     private int duration;
@@ -72,10 +66,9 @@ public abstract class VeilItem extends AbilityItem {
     private List<SoundEffect> startSounds = List.of();
     private List<SoundEffect> endSounds = List.of();
 
-    protected VeilItem(OriginWeapon plugin, String id, Set<UUID> active, String recoveryKey) {
+    protected VeilItem(OriginWeapon plugin, String id, VeilRecovery recovery) {
         super(plugin, id);
-        this.active = active;
-        cosmeticsKey = new NamespacedKey(plugin, recoveryKey);
+        this.recovery = recovery;
     }
 
     protected final Veil veil(Player player) {
@@ -103,17 +96,14 @@ public abstract class VeilItem extends AbilityItem {
 
     @Override
     protected boolean activate(Player player, ItemStack stack, EquipmentSlot hand) {
-        if (!active.add(player.getUniqueId())) {
+        if (!recovery.begin(player)) {
             return false;
         }
         Veil veil = new Veil(player, Bukkit.getCurrentTick() + duration);
         veils.put(player.getUniqueId(), veil);
         applyInvisibility(veil);
         if (hideCosmetics) {
-            veil.strippedCosmetics = CosmeticsHook.strip(player);
-            if (!veil.strippedCosmetics.isEmpty()) {
-                player.getPersistentDataContainer().set(cosmeticsKey, PersistentDataType.STRING, veil.strippedCosmetics);
-            }
+            veil.cosmeticsHidden = recovery.hide(player);
         }
         ParticleEffect.playAll(startParticles, player.getLocation().add(0, 1, 0));
         SoundEffect.playAll(startSounds, player.getLocation());
@@ -138,6 +128,9 @@ public abstract class VeilItem extends AbilityItem {
         }
         applyInvisibility(veil);
         int age = veil.age++;
+        if (hideCosmetics && !veil.cosmeticsHidden && age % 5 == 0) {
+            veil.cosmeticsHidden = recovery.hide(player);
+        }
         if (hideEquipment && age % 2 == 0) {
             for (Player viewer : player.getTrackedBy()) {
                 viewer.sendEquipmentChange(player, EMPTY);
@@ -157,7 +150,6 @@ public abstract class VeilItem extends AbilityItem {
         if (veil.task != null) {
             veil.task.cancel();
         }
-        active.remove(veil.player.getUniqueId());
         veils.remove(veil.player.getUniqueId(), veil);
         Player player = veil.player;
         if (veil.appliedInvisibility) {
@@ -177,10 +169,7 @@ public abstract class VeilItem extends AbilityItem {
                 viewer.sendEquipmentChange(player, real);
             }
         }
-        if (hideCosmetics) {
-            CosmeticsHook.restore(player, veil.strippedCosmetics);
-            player.getPersistentDataContainer().remove(cosmeticsKey);
-        }
+        recovery.end(player);
         if (effects && player.isOnline()) {
             SoundEffect.playAll(endSounds, player.getLocation());
         }
@@ -208,36 +197,6 @@ public abstract class VeilItem extends AbilityItem {
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent event) {
         stop(event.getPlayer().getUniqueId());
-    }
-
-    /** Косметика, снятая перед крашем, — вернуть при входе (HMC загружает игрока не сразу). */
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
-        String cosmetics = player.getPersistentDataContainer().get(cosmeticsKey, PersistentDataType.STRING);
-        if (cosmetics != null) {
-            restoreLater(player, cosmetics, 10);
-        }
-    }
-
-    private void restoreLater(Player player, String cosmetics, int attempts) {
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!player.isOnline() || veils.containsKey(player.getUniqueId())) {
-                return;
-            }
-            if (!CosmeticsHook.isAvailable()) {
-                player.getPersistentDataContainer().remove(cosmeticsKey);
-                return;
-            }
-            if (!CosmeticsHook.isUserLoaded(player)) {
-                if (attempts > 1) {
-                    restoreLater(player, cosmetics, attempts - 1);
-                }
-                return;
-            }
-            CosmeticsHook.restore(player, cosmetics);
-            player.getPersistentDataContainer().remove(cosmeticsKey);
-        }, 20L);
     }
 
     @Override

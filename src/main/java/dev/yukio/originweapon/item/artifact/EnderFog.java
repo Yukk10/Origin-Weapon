@@ -10,16 +10,14 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.potion.PotionEffectType;
 
-import java.util.Set;
-import java.util.UUID;
 
 /** Эндер-туман усиливает прямые удары только во время своей невидимости. */
 public final class EnderFog extends VeilItem {
     public static final String ID = "ender_tuman";
     private double damageMultiplier;
 
-    public EnderFog(OriginWeapon plugin, Set<UUID> active) {
-        super(plugin, ID, active, "fog_cosmetics");
+    public EnderFog(OriginWeapon plugin, VeilRecovery recovery) {
+        super(plugin, ID, recovery);
     }
 
     @Override

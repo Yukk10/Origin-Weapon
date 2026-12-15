@@ -29,7 +29,7 @@ import java.util.UUID;
 /** Общий цикл невидимости зеркала и тумана. Экипировку скрывает только один предмет за раз. */
 public abstract class VeilItem extends AbilityItem {
     private final VeilRecovery recovery;
-    private static final Map<EquipmentSlot, ItemStack> EMPTY = Map.of(
+    protected static final Map<EquipmentSlot, ItemStack> EMPTY = Map.of(
             EquipmentSlot.HAND, ItemStack.empty(),
             EquipmentSlot.OFF_HAND, ItemStack.empty(),
             EquipmentSlot.HEAD, ItemStack.empty(),
@@ -100,6 +100,10 @@ public abstract class VeilItem extends AbilityItem {
             return false;
         }
         Veil veil = new Veil(player, Bukkit.getCurrentTick() + duration);
+        if (!beginForm(player)) {
+            recovery.end(player);
+            return false;
+        }
         veils.put(player.getUniqueId(), veil);
         applyInvisibility(veil);
         if (hideCosmetics) {
@@ -112,6 +116,17 @@ public abstract class VeilItem extends AbilityItem {
     }
 
     // Сохраняем чужую невидимость. Если она короче, дополняем её после окончания.
+    protected boolean beginForm(Player player) {
+        return true;
+    }
+
+    protected boolean tickForm(Player player) {
+        return true;
+    }
+
+    protected void endForm(Player player) {
+    }
+
     private void applyInvisibility(Veil veil) {
         if (invisibility && !veil.appliedInvisibility && !veil.player.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
             int remaining = veil.endTick - Bukkit.getCurrentTick();
@@ -122,7 +137,7 @@ public abstract class VeilItem extends AbilityItem {
 
     private void tick(Veil veil) {
         Player player = veil.player;
-        if (!player.isOnline() || player.isDead() || Bukkit.getCurrentTick() >= veil.endTick || !isEnabled()) {
+        if (!player.isOnline() || player.isDead() || Bukkit.getCurrentTick() >= veil.endTick || !isEnabled() || !tickForm(player)) {
             stop(veil, true);
             return;
         }
@@ -169,6 +184,7 @@ public abstract class VeilItem extends AbilityItem {
                 viewer.sendEquipmentChange(player, real);
             }
         }
+        endForm(player);
         recovery.end(player);
         if (effects && player.isOnline()) {
             SoundEffect.playAll(endSounds, player.getLocation());

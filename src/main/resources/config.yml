@@ -3275,3 +3275,41 @@ items:
       - {type: DUST, color: "#a01212", size: 1.3, count: 24, offset-x: 0.3, offset-y: 0.3, offset-z: 0.3}
     hit-sounds:
       - {key: "minecraft:entity.player.attack.sweep", volume: 1.0, pitch: 0.8}
+
+  dolphin_horn:
+    enabled: true
+    permission: ""
+    name: "<#54d7ef>Рог дельфина"
+    lore:
+      - "<gray>ПКМ — стать дельфином. На суше двигаться нельзя."
+    material: NAUTILUS_SHELL
+    itemsadder:
+      ids: ["dolphin_horn"]
+      give-id: ""
+      override-name-lore: false
+    ability:
+      main-hand: true
+      off-hand: true
+      cooldown-ticks: 900
+      cooldown-on-item: true
+      cooldown-message: ""
+      cancel-vanilla-use: true
+    # Скорость в блоках за тик и множитель при спринте.
+    swim-speed: 0.65
+    sprint-multiplier: 1.3
+    model-y-offset: 0.15
+    veil:
+      duration-ticks: 300
+      invisibility: true
+      hide-equipment: true
+      hide-cosmetics: true
+      start-particles:
+        - {type: SPLASH, count: 40, offset-x: 0.5, offset-y: 0.5, offset-z: 0.5, speed: 0.1}
+      start-sounds:
+        - {key: "minecraft:entity.dolphin.play", volume: 1.0, pitch: 1.1}
+      trail-only-moving: true
+      trail-interval-ticks: 3
+      trail-particles:
+        - {type: BUBBLE, count: 5, offset-x: 0.25, offset-y: 0.2, offset-z: 0.25, speed: 0.01}
+      end-sounds:
+        - {key: "minecraft:entity.dolphin.splash", volume: 0.8, pitch: 1.0}

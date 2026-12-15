@@ -13,6 +13,7 @@ import dev.yukio.originweapon.item.artifact.CorruptedBeacon;
 import dev.yukio.originweapon.item.artifact.DeathCap;
 import dev.yukio.originweapon.item.artifact.ExperienceBook;
 import dev.yukio.originweapon.item.artifact.GhastFlute;
+import dev.yukio.originweapon.item.artifact.DolphinHorn;
 import dev.yukio.originweapon.item.artifact.ButcherKnife;
 import dev.yukio.originweapon.item.artifact.LumberAxe;
 import dev.yukio.originweapon.item.artifact.EnderFog;
@@ -107,6 +108,7 @@ public final class OriginWeapon extends JavaPlugin {
         registry.register(new ExperienceBook(this));
         registry.register(new GhastFlute(this));
         registry.register(new EnderFog(this, activeVeils));
+        registry.register(new DolphinHorn(this, activeVeils));
         registry.register(new ButcherKnife(this));
         registry.register(new LumberAxe(this));
         // ─────────────────────────────────────────────────────

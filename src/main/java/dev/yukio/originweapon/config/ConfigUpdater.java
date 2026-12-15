@@ -68,6 +68,9 @@ public final class ConfigUpdater {
             return;
         }
 
+        if (current.getInt(VERSION_KEY, 0) < 17 && defaults.getInt(VERSION_KEY, 1) >= 17) {
+            migrateDolphin(current, defaults);
+        }
         List<String> added = merge(current, defaults);
 
         int defaultVersion = defaults.getInt(VERSION_KEY, 1);
@@ -98,6 +101,20 @@ public final class ConfigUpdater {
                 + "), добавлено: " + (topLevel.isEmpty() ? "—" : String.join(", ", topLevel))
                 + (removed.isEmpty() ? "" : ", удалено устаревшее: " + String.join(", ", removed))
                 + ". Копия старого файла: config.yml.bak");
+    }
+
+    // Меняем только прежнюю стандартную пару скоростей и точный текст старого описания.
+    static void migrateDolphin(YamlConfiguration current, YamlConfiguration defaults) {
+        String path = "items.dolphin_horn.";
+        if (current.getDouble(path + "swim-speed") == 0.65
+                && current.getDouble(path + "sprint-multiplier") == 1.3) {
+            current.set(path + "swim-speed", defaults.getDouble(path + "swim-speed"));
+            current.set(path + "sprint-multiplier", defaults.getDouble(path + "sprint-multiplier"));
+        }
+        if (current.getStringList(path + "lore").equals(
+                List.of("<gray>ПКМ — стать дельфином. На суше двигаться нельзя."))) {
+            current.set(path + "lore", defaults.getStringList(path + "lore"));
+        }
     }
 
     /** Удалить ключи, устаревшие для версий конфига новее currentVersion. */

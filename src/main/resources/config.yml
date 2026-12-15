@@ -7,7 +7,7 @@
 # ─────────────────────────────────────────────────────────────
 
 # Версия структуры конфига. Не меняйте вручную.
-config-version: 16
+config-version: 17
 
 # Включить отладочные сообщения в консоль
 debug: false
@@ -3281,7 +3281,7 @@ items:
     permission: ""
     name: "<#54d7ef>Рог дельфина"
     lore:
-      - "<gray>ПКМ — стать дельфином. На суше двигаться нельзя."
+      - "<gray>ПКМ — стать дельфином. На суше — медленные подскоки."
     material: NAUTILUS_SHELL
     itemsadder:
       ids: ["dolphin_horn"]
@@ -3294,9 +3294,15 @@ items:
       cooldown-on-item: true
       cooldown-message: ""
       cancel-vanilla-use: true
-    # Скорость в блоках за тик и множитель при спринте.
-    swim-speed: 0.65
-    sprint-multiplier: 1.3
+    # Показывать владельцу модель дельфина при виде от третьего лица.
+    show-dolphin-to-self: true
+    # Целевая скорость в блоках за тик и ускорение при спринте.
+    swim-speed: 0.24
+    sprint-multiplier: 4.0
+    # Доля обычной скорости на суше. Подскоки только при движении, 0.0 отключает их.
+    land-speed-multiplier: 0.15
+    land-hop-interval-ticks: 16
+    land-hop-velocity: 0.18
     model-y-offset: 0.15
     veil:
       duration-ticks: 300

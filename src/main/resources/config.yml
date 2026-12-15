@@ -3261,6 +3261,7 @@ items:
     name: "<#db675b>Тесак мясника"
     lore:
       - "<gray>ПКМ по мобу — получить его голову."
+      - "<gray>Череп скелета-иссушителя выпадает с обычным шансом."
     material: IRON_SWORD
     itemsadder:
       ids: ["butcher_knife"]
@@ -3307,6 +3308,8 @@ items:
     veil:
       duration-ticks: 300
       invisibility: true
+      # Подводное дыхание на время превращения.
+      water-breathing: true
       hide-equipment: true
       hide-cosmetics: true
       start-particles:

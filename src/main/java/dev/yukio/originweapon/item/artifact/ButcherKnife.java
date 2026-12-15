@@ -77,8 +77,10 @@ public final class ButcherKnife extends AbstractOriginItem implements Listener {
             ParticleEffect.playAll(smoke, at);
             return;
         }
-        ItemStack head = head(mob.getType());
-        if (head == null) {
+        // Череп скелета-иссушителя выпадает только по правилам таблицы добычи сервера.
+        boolean regularLootOnly = mob.getType() == EntityType.WITHER_SKELETON;
+        ItemStack head = regularLootOnly ? null : head(mob.getType());
+        if (!regularLootOnly && head == null) {
             return;
         }
         // Реальное событие урона тоже можно отменить. Голова выдаётся только после смерти.
@@ -88,7 +90,9 @@ public final class ButcherKnife extends AbstractOriginItem implements Listener {
             return;
         }
         plugin.cooldowns().start(player, id(), cooldown, visual, stack);
-        at.getWorld().dropItemNaturally(at, head);
+        if (head != null) {
+            at.getWorld().dropItemNaturally(at, head);
+        }
         ParticleEffect.playAll(blood, at);
         SoundEffect.playAll(sounds, at);
     }
@@ -99,7 +103,6 @@ public final class ButcherKnife extends AbstractOriginItem implements Listener {
             case ZOMBIE -> Material.ZOMBIE_HEAD;
             case PIGLIN -> Material.PIGLIN_HEAD;
             case SKELETON -> Material.SKELETON_SKULL;
-            case WITHER_SKELETON -> Material.WITHER_SKELETON_SKULL;
             default -> null;
         };
         if (vanilla != null) {

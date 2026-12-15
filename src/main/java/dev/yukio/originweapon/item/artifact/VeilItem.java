@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Общий цикл невидимости зеркала и тумана. Экипировку скрывает только один предмет за раз. */
+/** Общий цикл невидимости зеркала, тумана и рога дельфина. Экипировку скрывает только один предмет за раз. */
 public abstract class VeilItem extends AbilityItem {
     private final VeilRecovery recovery;
     protected static final Map<EquipmentSlot, ItemStack> EMPTY = Map.of(
@@ -44,6 +44,7 @@ public abstract class VeilItem extends AbilityItem {
         int lastDodge = -1000;
         Location lastTrail;
         boolean appliedInvisibility;
+        boolean appliedBreathing;
         int age;
         BukkitTask task;
 
@@ -57,6 +58,7 @@ public abstract class VeilItem extends AbilityItem {
 
     private int duration;
     private boolean invisibility;
+    private boolean waterBreathing;
     private boolean hideEquipment;
     private boolean hideCosmetics;
     private boolean movingTrail;
@@ -82,6 +84,7 @@ public abstract class VeilItem extends AbilityItem {
         shutdown();
         duration = Math.max(1, section.getInt("veil.duration-ticks", 300));
         invisibility = section.getBoolean("veil.invisibility", true);
+        waterBreathing = section.getBoolean("veil.water-breathing", false);
         hideEquipment = section.getBoolean("veil.hide-equipment", true);
         hideCosmetics = section.getBoolean("veil.hide-cosmetics", true);
         movingTrail = section.getBoolean("veil.trail-only-moving", false);
@@ -105,7 +108,7 @@ public abstract class VeilItem extends AbilityItem {
             return false;
         }
         veils.put(player.getUniqueId(), veil);
-        applyInvisibility(veil);
+        applyEffects(veil);
         if (hideCosmetics) {
             veil.cosmeticsHidden = recovery.hide(player);
         }
@@ -115,7 +118,6 @@ public abstract class VeilItem extends AbilityItem {
         return true;
     }
 
-    // Сохраняем чужую невидимость. Если она короче, дополняем её после окончания.
     protected boolean beginForm(Player player) {
         return true;
     }
@@ -127,11 +129,29 @@ public abstract class VeilItem extends AbilityItem {
     protected void endForm(Player player) {
     }
 
-    private void applyInvisibility(Veil veil) {
-        if (invisibility && !veil.appliedInvisibility && !veil.player.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-            int remaining = veil.endTick - Bukkit.getCurrentTick();
-            veil.appliedInvisibility = veil.player.addPotionEffect(
-                    new PotionEffect(PotionEffectType.INVISIBILITY, remaining + 5, 0, false, false, true));
+    private void applyEffects(Veil veil) {
+        if (invisibility && !veil.appliedInvisibility) {
+            veil.appliedInvisibility = applyIfAbsent(veil, PotionEffectType.INVISIBILITY);
+        }
+        if (waterBreathing && !veil.appliedBreathing) {
+            veil.appliedBreathing = applyIfAbsent(veil, PotionEffectType.WATER_BREATHING);
+        }
+    }
+
+    // Дожидаемся окончания чужого эффекта, если он короче превращения.
+    private boolean applyIfAbsent(Veil veil, PotionEffectType type) {
+        if (veil.player.hasPotionEffect(type)) {
+            return false;
+        }
+        int remaining = veil.endTick - Bukkit.getCurrentTick();
+        return veil.player.addPotionEffect(new PotionEffect(type, remaining + 5, 0, false, false, true));
+    }
+
+    private void removeOwnEffect(Veil veil, PotionEffectType type) {
+        PotionEffect current = veil.player.getPotionEffect(type);
+        if (current != null && !current.isInfinite() && current.getAmplifier() == 0
+                && current.getDuration() <= veil.endTick - Bukkit.getCurrentTick() + 6) {
+            veil.player.removePotionEffect(type);
         }
     }
 
@@ -141,7 +161,7 @@ public abstract class VeilItem extends AbilityItem {
             stop(veil, true);
             return;
         }
-        applyInvisibility(veil);
+        applyEffects(veil);
         int age = veil.age++;
         if (hideCosmetics && !veil.cosmeticsHidden && age % 5 == 0) {
             veil.cosmeticsHidden = recovery.hide(player);
@@ -168,11 +188,10 @@ public abstract class VeilItem extends AbilityItem {
         veils.remove(veil.player.getUniqueId(), veil);
         Player player = veil.player;
         if (veil.appliedInvisibility) {
-            PotionEffect current = player.getPotionEffect(PotionEffectType.INVISIBILITY);
-            if (current != null && !current.isInfinite() && current.getAmplifier() == 0
-                    && current.getDuration() <= veil.endTick - Bukkit.getCurrentTick() + 6) {
-                player.removePotionEffect(PotionEffectType.INVISIBILITY);
-            }
+            removeOwnEffect(veil, PotionEffectType.INVISIBILITY);
+        }
+        if (veil.appliedBreathing) {
+            removeOwnEffect(veil, PotionEffectType.WATER_BREATHING);
         }
         if (hideEquipment && player.isOnline()) {
             Map<EquipmentSlot, ItemStack> real = new EnumMap<>(EquipmentSlot.class);

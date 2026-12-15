@@ -3254,3 +3254,24 @@ items:
     experience-points: 100
     failure-particles:
       - {type: SMOKE, count: 6, offset-x: 0.25, offset-y: 0.25, offset-z: 0.25, speed: 0.02}
+
+  butcher_knife:
+    enabled: true
+    permission: ""
+    name: "<#db675b>Тесак мясника"
+    lore:
+      - "<gray>ПКМ по мобу — получить его голову."
+    material: IRON_SWORD
+    itemsadder:
+      ids: ["butcher_knife"]
+      give-id: ""
+      override-name-lore: false
+    # Перезарядка после успешного применения, в тиках.
+    cooldown-ticks: 600
+    cooldown-on-item: true
+    failure-particles:
+      - {type: SMOKE, count: 8, offset-x: 0.2, offset-y: 0.2, offset-z: 0.2, speed: 0.03}
+    hit-particles:
+      - {type: DUST, color: "#a01212", size: 1.3, count: 24, offset-x: 0.3, offset-y: 0.3, offset-z: 0.3}
+    hit-sounds:
+      - {key: "minecraft:entity.player.attack.sweep", volume: 1.0, pitch: 0.8}

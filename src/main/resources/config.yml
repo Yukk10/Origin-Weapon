@@ -3238,3 +3238,19 @@ items:
         - {type: PORTAL, count: 3, offset-x: 0.2, offset-y: 0.3, offset-z: 0.2, speed: 0.15}
       end-sounds:
         - {key: "minecraft:entity.enderman.teleport", volume: 0.5, pitch: 1.4}
+
+  lumber_axe:
+    enabled: true
+    permission: ""
+    name: "<#e3ac68>Топор дровосека"
+    lore:
+      - "<gray>Мгновенно рубит брёвна за очки опыта."
+    material: IRON_AXE
+    itemsadder:
+      ids: ["lumber_axe"]
+      give-id: ""
+      override-name-lore: false
+    # Стоимость только исходного блока, без соседних блоков зачарования.
+    experience-points: 100
+    failure-particles:
+      - {type: SMOKE, count: 6, offset-x: 0.25, offset-y: 0.25, offset-z: 0.25, speed: 0.02}

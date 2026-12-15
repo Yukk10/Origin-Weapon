@@ -5,6 +5,8 @@ import dev.yukio.originweapon.util.Targets;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Dolphin;
 import org.bukkit.entity.Player;
@@ -17,7 +19,7 @@ import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
 
@@ -28,19 +30,29 @@ import java.util.UUID;
 public final class DolphinHorn extends VeilItem {
     private final NamespacedKey ownerKey;
     private final Map<UUID, Dolphin> models = new HashMap<>();
+    private final NamespacedKey landKey;
+    private boolean showToSelf;
+    private double landMultiplier;
+    private int hopInterval;
+    private double hopHeight;
     private double speed;
     private double sprint;
     private double offset;
 
     public DolphinHorn(OriginWeapon plugin, VeilRecovery recovery) {
         super(plugin, "dolphin_horn", recovery);
+        landKey = new NamespacedKey(plugin, "dolphin_land");
         ownerKey = new NamespacedKey(plugin, "dolphin_owner");
     }
 
     @Override
     protected void loadVeilSettings(ConfigurationSection section) {
-        speed = Math.clamp(section.getDouble("swim-speed", 0.65), 0, 3);
-        sprint = Math.clamp(section.getDouble("sprint-multiplier", 1.3), 0, 3);
+        showToSelf = section.getBoolean("show-dolphin-to-self", true);
+        landMultiplier = Math.clamp(section.getDouble("land-speed-multiplier", 0.15), 0, 1);
+        hopInterval = Math.max(1, section.getInt("land-hop-interval-ticks", 16));
+        hopHeight = Math.clamp(section.getDouble("land-hop-velocity", 0.18), 0, 0.5);
+        speed = Math.clamp(section.getDouble("swim-speed", 0.24), 0, 3);
+        sprint = Math.clamp(section.getDouble("sprint-multiplier", 4.0), 0, 4);
         offset = section.getDouble("model-y-offset", 0.15);
     }
 
@@ -64,7 +76,10 @@ public final class DolphinHorn extends VeilItem {
             return false;
         }
         models.put(player.getUniqueId(), model);
-        player.hideEntity(plugin, model);
+        if (!showToSelf) {
+            player.hideEntity(plugin, model);
+        }
+        setLandSlowdown(player, !player.isInWater());
         player.sendEquipmentChange(player, EMPTY);
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (viewer != player) {
@@ -84,10 +99,17 @@ public final class DolphinHorn extends VeilItem {
             return false;
         }
         player.sendEquipmentChange(player, EMPTY);
-        if (!player.isInWater()) {
+        boolean inWater = player.isInWater();
+        setLandSlowdown(player, !inWater);
+        var input = player.getCurrentInput();
+        if (!inWater) {
+            boolean moving = input.isForward() || input.isBackward() || input.isLeft() || input.isRight();
+            if (moving && hopHeight > 0 && player.isOnGround() && !input.isJump()
+                    && veil(player).age % hopInterval == 0) {
+                player.setVelocity(player.getVelocity().setY(hopHeight));
+            }
             return true;
         }
-        var input = player.getCurrentInput();
         Vector forward = loc.getDirection();
         double yaw = Math.toRadians(loc.getYaw());
         Vector right = new Vector(-Math.cos(yaw), 0, -Math.sin(yaw));
@@ -99,13 +121,14 @@ public final class DolphinHorn extends VeilItem {
         if (input.isJump()) dir.setY(dir.getY() + 1);
         if (input.isSneak()) dir.setY(dir.getY() - 1);
         if (dir.lengthSquared() > 1.0E-6) {
-            player.setVelocity(dir.normalize().multiply(speed * (input.isSprint() ? sprint : 1)));
+            player.setVelocity(dir.normalize().multiply(Math.min(3, speed * (input.isSprint() ? sprint : 1))));
         }
         return true;
     }
 
     @Override
     protected void endForm(Player player) {
+        setLandSlowdown(player, false);
         Dolphin model = models.remove(player.getUniqueId());
         if (model != null) {
             model.remove();
@@ -138,19 +161,19 @@ public final class DolphinHorn extends VeilItem {
         }
     }
 
-    // Сохраняем поворот камеры и падение, не даём идти и прыгать по суше.
-    @EventHandler(ignoreCancelled = true)
-    public void onLand(PlayerMoveEvent event) {
-        Player player = event.getPlayer();
-        if (veil(player) == null || player.isInWater() || !event.hasChangedPosition()) {
+    // Временный модификатор не перезаписывает бонусы рас и снимается при входе в воду.
+    private void setLandSlowdown(Player player, boolean active) {
+        var movement = player.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (movement == null) {
             return;
         }
-        var from = event.getFrom();
-        var to = event.getTo().clone();
-        to.setX(from.getX());
-        to.setZ(from.getZ());
-        to.setY(Math.min(from.getY(), to.getY()));
-        event.setTo(to);
+        boolean applied = movement.getModifier(landKey) != null;
+        if (active && !applied) {
+            movement.addTransientModifier(new AttributeModifier(landKey, landMultiplier - 1,
+                    AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+        } else if (!active && applied) {
+            movement.removeModifier(landKey);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
